@@ -1,4 +1,4 @@
-const CACHE_NAME = 'um-tiro-so-v12';
+const CACHE_NAME = 'um-tiro-so-v13';
 const ASSETS = [
   './',
   './index.html',

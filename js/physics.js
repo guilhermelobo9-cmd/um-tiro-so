@@ -48,6 +48,8 @@
       this.pendingBombs = [];
       this.pendingLightnings = [];
       this.bossesBroken = 0;
+      this.maxBombChain = 0;
+      this.prismSplits = 0;
       this.events = [];
       this.time = 0;
       this.combo = 0;
@@ -66,7 +68,7 @@
           this.totalCrystals++;
         } else if (e.type === 'bomb' || e.type === 'boost' || e.type === 'lightning') {
           e.alive = true;
-        } else if (e.type === 'portal') {
+        } else if (e.type === 'portal' || e.type === 'prism') {
           e.maxCharges = e.charges;
         } else if (e.type === 'bumper' && e.moveAmp) {
           e.baseX1 = e.x1;
@@ -193,6 +195,7 @@
       if (!bomb.alive) return;
       bomb.alive = false;
       this.combo++;
+      if (chainDepth + 1 > this.maxBombChain) this.maxBombChain = chainDepth + 1;
       if (!this.headless) {
         this.events.push({ kind: 'bomb', x: bomb.x, y: bomb.y, blastR: bomb.blastR, chainDepth });
       }
@@ -520,6 +523,26 @@
                 this.events.push({ kind: 'portal', x: e.x, y: e.y, mult: e.mult, chargesLeft: e.charges });
               }
             }
+          } else if (e.type === 'prism') {
+            if (e.charges <= 0 || orb.cooldowns[e.id]) continue;
+            const dx = orb.x - e.x;
+            const dy = orb.y - e.y;
+            if (dx * dx + dy * dy <= (orb.r + e.r) ** 2) {
+              e.charges -= 1;
+              this.prismSplits++;
+              orb.cooldowns[e.id] = 0.26;
+              const cdCopy = Object.assign({}, orb.cooldowns);
+              const inheritedBounces = Math.max(1, orb.bouncesLeft);
+              // Divide em 2 feixes abertos a ±35° (±0.61 rad)
+              const left = rotateVec(orb.vx, orb.vy, -0.61);
+              const right = rotateVec(orb.vx, orb.vy, 0.61);
+              orb.vx = left.vx;
+              orb.vy = left.vy;
+              spawnedThisTick.push({ x: orb.x, y: orb.y, vx: right.vx, vy: right.vy, b: inheritedBounces, cd: cdCopy });
+              if (!this.headless) {
+                this.events.push({ kind: 'prism_split', x: e.x, y: e.y, chargesLeft: e.charges });
+              }
+            }
           } else if (e.type === 'boost') {
             if (!e.alive) continue;
             const dx = orb.x - e.x;
@@ -695,7 +718,7 @@
               bounced = true;
             }
           }
-        } else if (e.type === 'crystal' || e.type === 'boss' || e.type === 'bomb' || e.type === 'lightning' || e.type === 'portal' || e.type === 'hazard') {
+        } else if (e.type === 'crystal' || e.type === 'boss' || e.type === 'bomb' || e.type === 'lightning' || e.type === 'portal' || e.type === 'prism' || e.type === 'hazard') {
           const dx = x - e.x;
           const dy = y - e.y;
           if (dx * dx + dy * dy <= (orbR + e.r) ** 2) {

@@ -39,6 +39,9 @@
   function lightning(x, y, dir = 'h', r = 15) {
     return { id: id('l'), type: 'lightning', x, y, r, dir };
   }
+  function prism(x, y, charges = 2, r = 17) {
+    return { id: id('m'), type: 'prism', x, y, r, charges };
+  }
   function boss(x, y, hp = 6, r = 25) {
     return { id: id('k'), type: 'boss', x, y, r, hp };
   }
@@ -393,14 +396,14 @@
 
       case 6:
         title = 'Perigo Vermelho';
-        subtitle = 'Novo! O anulador ✕ destrói orbes — mire pelas frestas laterais';
+        subtitle = 'Novo! O Prisma Divisor abre o tiro em ±35° — desvie do ✕!';
         entities = [
           hazard(180, 368, 14),
           bumper(70, 245, 142, 272, 8),
           bumper(290, 245, 218, 272, 8),
           portal(112, 336, 2, 1),
           portal(248, 336, 2, 1),
-          portal(180, 232, 3, 1),
+          prism(180, 232, 2, 17),
           bomb(122, 150, 96),
           bomb(238, 150, 96),
           crystal(90, 115, 1), crystal(135, 105, 2, 17), crystal(180, 120, 2, 17),
@@ -1100,7 +1103,7 @@
       const pOff = 64 + Math.round(rng() * 34);
       addFree(portal(180 - pOff, 354, rng() > 0.4 ? 3 : 2, 1), 36);
       addFree(portal(180 + pOff, 354, rng() > 0.4 ? 3 : 2, 1), 36);
-      if (rng() > 0.4) addFree(portal(180, 246, 2, 1), 36);
+      if (rng() > 0.35) addFree(prism(180, 246, 2, 17), 36);
 
       const bOff = 56 + Math.round(rng() * 34);
       const bY = 136 + Math.round(rng() * 42);
@@ -1174,7 +1177,7 @@
       if (tier.allowHazards) addFree(hazard(180, 384, 13.5), 34);
       addFree(portal(120, 356, 3, 1), 36);
       addFree(portal(240, 356, 3, 1), 36);
-      addFree(boost(180, 290, 2), 34);
+      addFree(rng() > 0.45 ? prism(180, 286, 2, 17) : boost(180, 290, 2), 34);
       addFree(bomb(128, 146, 94), 34);
       addFree(bomb(232, 146, 94), 34);
       if (rng() > 0.5) addFree(lightning(180, 114, 'h', 14.5), 34);

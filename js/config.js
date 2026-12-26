@@ -58,6 +58,7 @@
       boost: '#FFE600',
       hazard: '#FF1744',
       lightning: '#5CF2FF',
+      prism: '#4DFFE3',
       boss: '#FF2E93'
     },
     {
@@ -91,6 +92,7 @@
       boost: '#C79200',
       hazard: '#B81D24',
       lightning: '#0B84D6',
+      prism: '#0EA5A4',
       boss: '#B5175B'
     },
     {
@@ -124,6 +126,7 @@
       boost: '#BFA054',
       hazard: '#A8423B',
       lightning: '#8FB5A3',
+      prism: '#8BB8A8',
       boss: '#C77A6B'
     },
     {
@@ -159,6 +162,7 @@
       boost: '#FFE066',
       hazard: '#FF2A54',
       lightning: '#FFD166',
+      prism: '#4CC9F0',
       boss: '#FF477E'
     }
   ];
@@ -172,6 +176,7 @@
     portal3: '#F0E442',  // Amarelo alto contraste (x3)
     bomb: '#D55E00',     // Vermelhão (estrela)
     vortex: '#0072B2',   // Azul cobalto (espiral)
+    prism: '#56B4E9',    // Azul céu (triângulo divisor)
     boost: '#F0E442'
   };
 
@@ -325,6 +330,18 @@
     { min: 3000, title: 'Mestre do Prisma', iconKey: 'bolt' },
     { min: 6500, title: 'Engenheiro do Caos', iconKey: 'bomb' },
     { min: 12000, title: 'Lenda de Um Tiro Só', iconKey: 'crown' }
+  ];
+
+  // Selos de Maestria (Conquistas vetoriais desbloqueáveis)
+  UTS.BADGES = [
+    { id: 'first_clear', name: 'Primeiro Limpo', desc: 'Limpe sua 1ª arena em 100%', iconKey: 'crystal', color: '#00E5FF' },
+    { id: 'combo_20', name: 'Maestro ASMR', desc: 'Alcance Combo ×20 em um único tiro', iconKey: 'bolt', color: '#5CF2FF' },
+    { id: 'chain_3', name: 'Reação Nuclear', desc: 'Detone 3+ bombas em dominó no mesmo tiro', iconKey: 'bomb', color: '#FF4D4D' },
+    { id: 'prism_master', name: 'Refração Pura', desc: 'Divida uma esfera usando o Prisma Divisor', iconKey: 'prism', color: '#4DFFE3' },
+    { id: 'boss_slayer', name: 'Caçador de Chefes', desc: 'Destrua 1 Núcleo Chefe', iconKey: 'crown', color: '#FF2E93' },
+    { id: 'demo_100', name: 'Enxame Limpo', desc: 'Faça 100% em uma onda da Demolição Total', iconKey: 'demolition', color: '#FFB800' },
+    { id: 'daily_hero', name: 'Mestre do Dia', desc: 'Complete todas as 5 arenas do Desafio Diário', iconKey: 'daily', color: '#39FF88' },
+    { id: 'proc_5', name: 'Explorador Infinito', desc: 'Chegue ao Mapa #5 nos Mapas Procedurais', iconKey: 'procedural', color: '#B967FF' }
   ];
 
   UTS.getPalette = function (themeId, colorblind) {

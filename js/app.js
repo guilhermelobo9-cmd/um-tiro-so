@@ -23,7 +23,8 @@
       colorblind: false,
       muted: false,
       dailyCompletedKey: null,
-      dailyBestScore: 0
+      dailyBestScore: 0,
+      badges: []
     };
   }
 
@@ -34,6 +35,7 @@
   }
 
   const save = loadSave();
+  if (!Array.isArray(save.badges)) save.badges = [];
   UTS.audio.muted = !!save.muted;
 
   // Elementos DOM
@@ -105,8 +107,16 @@
     btnResRetryPerfect: document.getElementById('btn-res-retry-perfect'),
     btnResRevive: document.getElementById('btn-res-revive'),
     btnResHint: document.getElementById('btn-res-hint'),
+    btnResReplay: document.getElementById('btn-res-replay'),
     btnResStory: document.getElementById('btn-res-story'),
     btnResCopy: document.getElementById('btn-res-copy'),
+
+    btnOpenBadges: document.getElementById('btn-open-badges'),
+    homeBadgesCount: document.getElementById('home-badges-count'),
+    modalBadges: document.getElementById('modal-badges'),
+    btnCloseBadges: document.getElementById('btn-close-badges'),
+    badgesSummary: document.getElementById('badges-summary'),
+    badgesGrid: document.getElementById('badges-grid'),
 
     modalThemes: document.getElementById('modal-themes'),
     skinList: document.getElementById('skin-list'),
@@ -142,6 +152,8 @@
     sim: null,
     aimAngle: -Math.PI / 2,
     lastAimAngle: null,
+    lastShotAngle: null,
+    isReplaying: false,
     preloadedMega: null,
     isPointerAiming: false,
     isSandboxPainting: false,
@@ -159,6 +171,16 @@
     el.toast.classList.remove('hidden');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.toast.classList.add('hidden'), ms);
+  }
+
+  function unlockBadge(badgeId) {
+    if (session.isReplaying || !badgeId) return;
+    if (save.badges.includes(badgeId)) return;
+    const b = UTS.BADGES.find((x) => x.id === badgeId);
+    if (!b) return;
+    save.badges.push(badgeId);
+    persistSave(save);
+    showToast(`Selo desbloqueado: ${b.name}!`, 2800);
   }
 
   function applyThemeCSS() {
@@ -211,6 +233,10 @@
     el.dailyEditionLabel.textContent = doneToday
       ? `Diário #${dailyInfo.edition} concluído (${save.dailyBestScore} pts) • Jogar novamente`
       : `Edição #${dailyInfo.edition} (${dailyInfo.dateLabel}) • 5 arenas sincronizadas`;
+
+    if (el.homeBadgesCount) {
+      el.homeBadgesCount.textContent = `${save.badges.length}/${UTS.BADGES.length}`;
+    }
   }
 
   function updateHUD() {
@@ -453,6 +479,7 @@
       return;
     }
     session.lastAimAngle = session.aimAngle;
+    session.lastShotAngle = session.aimAngle;
     session.sim.fire(session.aimAngle);
     renderer.triggerRecoil(1.0);
     UTS.audio.playLaunch();
@@ -505,13 +532,20 @@
         renderer.spawnShockwave(ev.x, ev.y, 44, col, true);
         renderer.spawnFloatText(ev.x, ev.y - 16, `×${ev.mult} PORTAL!`, col, true);
         UTS.audio.playPortal(ev.mult);
+      } else if (ev.kind === 'prism_split') {
+        const pCol = pal.prism || pal.accent;
+        renderer.spawnShockwave(ev.x, ev.y, 46, pCol, true);
+        renderer.spawnBurst(ev.x, ev.y, pCol, 10, 150, pal.photophobia);
+        renderer.spawnFloatText(ev.x, ev.y - 16, 'PRISMA ±35°!', pCol, true);
+        UTS.audio.playPrismSplit();
+        unlockBadge('prism_master');
       } else if (ev.kind === 'bomb') {
         renderer.spawnShockwave(ev.x, ev.y, ev.blastR, pal.bomb, pal.photophobia);
         renderer.spawnBurst(ev.x, ev.y, pal.bomb, 18, 210, pal.photophobia);
         renderer.spawnFloatText(ev.x, ev.y - 14, ev.chainDepth > 0 ? 'DOMINÓ!' : 'CHOQUE!', pal.bomb, true);
         UTS.audio.playBomb(ev.chainDepth);
         if (!pal.photophobia) {
-          session.hitStopTimer = 0.022;
+          session.hitStopTimer = ev.chainDepth >= 2 ? 0.042 : 0.022;
         }
       } else if (ev.kind === 'lightning') {
         const lCol = pal.lightning || pal.accent;
@@ -532,10 +566,13 @@
         renderer.spawnBurst(ev.x, ev.y, bCol, 28, 240, pal.photophobia);
         renderer.spawnFloatText(ev.x, ev.y - 18, 'CHEFE DESTRUÍDO!', pal.accent, true);
         UTS.audio.playBossBreak();
-        save.bossesDefeated = (save.bossesDefeated || 0) + 1;
-        persistSave(save);
+        if (!session.isReplaying) {
+          save.bossesDefeated = (save.bossesDefeated || 0) + 1;
+          persistSave(save);
+          unlockBadge('boss_slayer');
+        }
         if (!pal.photophobia) {
-          session.hitStopTimer = 0.032;
+          session.hitStopTimer = 0.048;
         }
       } else if (ev.kind === 'boost') {
         renderer.spawnShockwave(ev.x, ev.y, 36, pal.boost, true);
@@ -567,6 +604,17 @@
     const sim = session.sim;
     if (!sim) return;
 
+    // Se era apenas um Replay ("Rever Tiro"), reabre o resultado sem alterar pontos nem vidas!
+    if (session.isReplaying) {
+      session.isReplaying = false;
+      if (sim.remainingCrystals === 0) {
+        UTS.audio.playVictory(true);
+        renderer.spawnConfetti(UTS.getPalette(save.themeId, save.colorblind));
+      }
+      el.modalResult.classList.remove('hidden');
+      return;
+    }
+
     const total = Math.max(1, sim.totalCrystals);
     const hitCount = total - sim.remainingCrystals;
     const pct = Math.round((hitCount / total) * 100);
@@ -574,6 +622,13 @@
 
     if (sim.combo > session.maxComboSession) session.maxComboSession = sim.combo;
     if (sim.combo > save.bestCombo) save.bestCombo = sim.combo;
+
+    // Checagem automática de Selos de Maestria
+    if (cleared) unlockBadge('first_clear');
+    if (sim.combo >= 20) unlockBadge('combo_20');
+    if (sim.maxBombChain >= 3) unlockBadge('chain_3');
+    if (session.mode === 'demolition' && cleared) unlockBadge('demo_100');
+    if (session.mode === 'procedural' && cleared && session.stageNum + 1 >= 5) unlockBadge('proc_5');
 
     // Modo Laboratório ASMR: restaura peças automaticamente para testar de novo!
     if (session.mode === 'sandbox') {
@@ -838,6 +893,7 @@
         save.dailyBestScore = Math.max(save.dailyBestScore || 0, session.score);
         if (session.score > save.bestScore) save.bestScore = session.score;
         persistSave(save);
+        unlockBadge('daily_hero');
 
         el.resKicker.textContent = `RESUMO DO DIÁRIO #${session.dailyPack.info.edition}`;
         el.resTitle.textContent = `${clears}/${UTS.DAILY_ROUNDS}`;
@@ -879,7 +935,51 @@
       };
     }
 
+    if (session.lastStoryPayload && save.badges.length > 0 && !session.lastStoryPayload.emojiRow) {
+      session.lastStoryPayload.badgesLine = `SELOS DE MAESTRIA: ${save.badges.length}/${UTS.BADGES.length}`;
+    }
+
+    if (el.btnResReplay) {
+      el.btnResReplay.classList.toggle('hidden', typeof session.lastShotAngle !== 'number');
+    }
+
     el.modalResult.classList.remove('hidden');
+  }
+
+  function startInstantReplay() {
+    if (!session.level || typeof session.lastShotAngle !== 'number') return;
+    const angle = session.lastShotAngle;
+    el.modalResult.classList.add('hidden');
+    loadLevelIntoSession(session.level, true);
+    session.isReplaying = true;
+    session.aimAngle = angle;
+    el.subtitle.textContent = 'REPLAY — Assista de novo ou toque em REC para gravar!';
+    setTimeout(() => {
+      if (session.isReplaying && session.sim && !session.sim.shotFired) {
+        session.sim.fire(angle);
+        renderer.triggerRecoil(1.0);
+        UTS.audio.playLaunch();
+        updateHUD();
+        el.btnTurbo.classList.remove('hidden');
+      }
+    }, 260);
+  }
+
+  function renderBadgesModal() {
+    if (!el.badgesGrid) return;
+    el.badgesSummary.textContent = `${save.badges.length} de ${UTS.BADGES.length} selos desbloqueados:`;
+    el.badgesGrid.innerHTML = '';
+    for (const b of UTS.BADGES) {
+      const unlocked = save.badges.includes(b.id);
+      const card = document.createElement('div');
+      card.className = `badge-card ${unlocked ? 'unlocked' : 'locked'}`;
+      card.innerHTML = `
+        <span class="badge-ico-wrap" style="color:${unlocked ? b.color : 'var(--muted)'}">${UTS.icon(b.iconKey, 20)}</span>
+        <strong>${b.name}</strong>
+        <small>${b.desc}</small>
+      `;
+      el.badgesGrid.appendChild(card);
+    }
   }
 
   function openHomeModal() {
@@ -1017,6 +1117,8 @@
       ent = { id, type: 'bomb', x, y, r: 15.5, blastR: 82, alive: true };
     } else if (session.sandboxTool === 'lightning') {
       ent = { id, type: 'lightning', x, y, r: 15, dir: 'x', alive: true };
+    } else if (session.sandboxTool === 'prism') {
+      ent = { id, type: 'prism', x, y, r: 17, charges: 3, maxCharges: 3 };
     } else if (session.sandboxTool === 'boss') {
       ent = { id, type: 'boss', x, y, r: 24, hp: 8, maxHp: 8, alive: true };
     } else if (session.sandboxTool === 'portal') {
@@ -1218,6 +1320,18 @@
     el.modalThemes.classList.remove('hidden');
   };
   el.btnCloseThemes.onclick = () => el.modalThemes.classList.add('hidden');
+
+  if (el.btnOpenBadges && el.modalBadges) {
+    el.btnOpenBadges.onclick = () => {
+      renderBadgesModal();
+      el.modalBadges.classList.remove('hidden');
+    };
+    el.btnCloseBadges.onclick = () => el.modalBadges.classList.add('hidden');
+  }
+
+  if (el.btnResReplay) {
+    el.btnResReplay.onclick = () => startInstantReplay();
+  }
 
   el.btnResStory.onclick = async () => {
     if (!session.lastStoryPayload) return;

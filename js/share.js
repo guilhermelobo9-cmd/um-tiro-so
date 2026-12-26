@@ -161,10 +161,14 @@
         ctx.fillText(st.value, bx + 188, by + 128);
       });
 
-      // Linha de emojis do Diário (se houver)
+      // Linha de emojis do Diário ou Selos desbloqueados
       if (data.emojiRow) {
         ctx.font = '64px system-ui, sans-serif';
         ctx.fillText(data.emojiRow, 540, 1485);
+      } else if (data.badgesLine) {
+        ctx.fillStyle = palette.accent2;
+        ctx.font = '800 30px system-ui, sans-serif';
+        ctx.fillText(data.badgesLine, 540, 1485);
       }
 
       // Rodapé de convite + URL jogável

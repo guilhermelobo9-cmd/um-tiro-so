@@ -71,6 +71,8 @@
       this.lastNoteAt = now;
 
       const idx = Math.min(PENTATONIC_HZ.length - 1, Math.max(0, comboIndex));
+      // Sobe o brilho harmônico em combos longos (10×, 25×, 50×)
+      const shimmerBoost = comboIndex >= 25 ? 1.5 : comboIndex >= 10 ? 1.0 : 0;
       const freq = PENTATONIC_HZ[idx] * (destroyed ? 1 : 0.75);
 
       // Corpo de marimba + harmônico cristalino
@@ -85,11 +87,11 @@
       osc2.frequency.setValueAtTime(freq * (destroyed ? 2.0 : 1.5), now);
 
       const g2 = ctx.createGain();
-      g2.gain.setValueAtTime(destroyed ? 0.06 : 0.03, now);
-      g2.gain.exponentialRampToValueAtTime(0.0008, now + 0.11);
+      g2.gain.setValueAtTime(destroyed ? (0.06 + shimmerBoost * 0.025) : 0.03, now);
+      g2.gain.exponentialRampToValueAtTime(0.0008, now + (destroyed ? 0.14 : 0.11));
 
       gain.gain.setValueAtTime(destroyed ? 0.17 : 0.10, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + (destroyed ? 0.24 : 0.12));
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (destroyed ? 0.25 : 0.12));
 
       osc1.connect(gain);
       osc2.connect(g2).connect(gain);
@@ -97,8 +99,41 @@
 
       osc1.start(now);
       osc2.start(now);
-      osc1.stop(now + 0.26);
-      osc2.stop(now + 0.14);
+      osc1.stop(now + 0.27);
+      osc2.stop(now + 0.16);
+
+      // Harmônico de sino cristalino extra em combos altos (>= 10)
+      if (destroyed && comboIndex >= 10) {
+        const bell = ctx.createOscillator();
+        const bg = ctx.createGain();
+        bell.type = 'sine';
+        bell.frequency.setValueAtTime(Math.min(4200, freq * (comboIndex >= 25 ? 3.0 : 2.0)), now);
+        bg.gain.setValueAtTime(comboIndex >= 25 ? 0.055 : 0.035, now);
+        bg.gain.exponentialRampToValueAtTime(0.0008, now + 0.28);
+        bell.connect(bg).connect(ctx.destination);
+        bell.start(now);
+        bell.stop(now + 0.30);
+      }
+    }
+
+    playPrismSplit() {
+      const ctx = this.ensure();
+      this.vibrate([8, 14, 10]);
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      // Refração cristalina dupla em quinta justa
+      [880, 1318.51, 1760].forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        const t = now + i * 0.02;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.09, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.19);
+      });
     }
 
     playPortal(mult) {
@@ -306,23 +341,25 @@
       osc.stop(now + 0.34);
     }
 
-    playVictory() {
+    playVictory(isPerfect100 = true) {
       const ctx = this.ensure();
       this.vibrate([18, 30, 26]);
       if (!ctx) return;
       const now = ctx.currentTime;
-      const chord = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+      const chord = isPerfect100
+        ? [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98]
+        : [523.25, 659.25, 783.99, 1046.5];
       chord.forEach((f, i) => {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
-        const t = now + i * 0.048;
-        osc.type = 'triangle';
+        const t = now + i * 0.044;
+        osc.type = i >= 4 ? 'sine' : 'triangle';
         osc.frequency.setValueAtTime(f, t);
-        g.gain.setValueAtTime(0.13, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+        g.gain.setValueAtTime(i >= 4 ? 0.09 : 0.12, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.44);
         osc.connect(g).connect(ctx.destination);
         osc.start(t);
-        osc.stop(t + 0.38);
+        osc.stop(t + 0.46);
       });
     }
 

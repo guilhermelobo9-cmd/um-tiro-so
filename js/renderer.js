@@ -69,6 +69,9 @@
       this.recoil = 0;
       this.clock = 0;
       this.slowMoAlpha = 0;
+      this.camZoom = 1;
+      this.camFocusX = UTS.ARENA_W * 0.5;
+      this.camFocusY = UTS.ARENA_H * 0.5;
       this.resize();
     }
 
@@ -103,6 +106,9 @@
       this.floatTexts = [];
       this.shakeTime = 0;
       this.slowMoAlpha = 0;
+      this.camZoom = 1;
+      this.camFocusX = UTS.ARENA_W * 0.5;
+      this.camFocusY = UTS.ARENA_H * 0.5;
     }
 
     triggerRecoil(amount = 1) {
@@ -270,6 +276,24 @@
       ctx.fillStyle = pal.arenaBg;
       ctx.fill();
       ctx.clip();
+
+      // Zoom suave cinematográfico no último alvo durante a câmera lenta (desativado em Fotofobia)
+      const targetZoom = state.slowMoTarget && !pal.photophobia ? 1.13 : 1.0;
+      const targetFx = state.slowMoTarget
+        ? Math.max(90, Math.min(UTS.ARENA_W - 90, state.slowMoTarget.x))
+        : UTS.ARENA_W * 0.5;
+      const targetFy = state.slowMoTarget
+        ? Math.max(110, Math.min(UTS.ARENA_H - 120, state.slowMoTarget.y))
+        : UTS.ARENA_H * 0.5;
+      this.camZoom += (targetZoom - this.camZoom) * 0.14;
+      this.camFocusX += (targetFx - this.camFocusX) * 0.14;
+      this.camFocusY += (targetFy - this.camFocusY) * 0.14;
+
+      if (this.camZoom > 1.002) {
+        ctx.translate(this.camFocusX, this.camFocusY);
+        ctx.scale(this.camZoom, this.camZoom);
+        ctx.translate(-this.camFocusX, -this.camFocusY);
+      }
 
       // Matriz de pontos sutil
       ctx.fillStyle = pal.gridDot;
@@ -516,6 +540,52 @@
             }
           }
           ctx.restore();
+        } else if (e.type === 'prism') {
+          const active = e.charges > 0;
+          const col = pal.prism || pal.accent;
+          ctx.save();
+          ctx.globalAlpha = active ? 1 : 0.24;
+
+          // Triângulo refrator externo
+          ctx.fillStyle = pal.arenaBg;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.4;
+          drawRegularPolygon(ctx, e.x, e.y + 2, e.r * 1.12, 3, -Math.PI / 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Feixes internos de divisão (±35°)
+          ctx.fillStyle = col;
+          ctx.globalAlpha = active ? 0.18 : 0.05;
+          drawRegularPolygon(ctx, e.x, e.y + 2, e.r * 0.72, 3, -Math.PI / 2);
+          ctx.fill();
+
+          ctx.globalAlpha = active ? 0.95 : 0.35;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(e.x, e.y - 2);
+          ctx.lineTo(e.x - e.r * 0.55, e.y + e.r * 0.45);
+          ctx.moveTo(e.x, e.y - 2);
+          ctx.lineTo(e.x + e.r * 0.55, e.y + e.r * 0.45);
+          ctx.stroke();
+
+          ctx.fillStyle = pal.ink;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y - 2, 2.3, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Pontos de carga restantes
+          if ((e.maxCharges || 1) > 1 && active) {
+            for (let c = 0; c < e.charges; c++) {
+              const cx = e.x - ((e.charges - 1) * 4) + c * 8;
+              ctx.fillStyle = col;
+              ctx.beginPath();
+              ctx.arc(cx, e.y + e.r + 4, 2.1, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.restore();
         } else if (e.type === 'boost' && e.alive !== false) {
           ctx.save();
           ctx.strokeStyle = pal.boost;
@@ -630,6 +700,27 @@
           ctx.fillStyle = pal.accent;
           drawVectorCrown(ctx, e.x, e.y - 7.5, 13, 8.5);
           ctx.fill();
+
+          // Rachaduras progressivas no Chefe conforme perde vida
+          if (e.hp < maxHp) {
+            const dmgFrac = 1 - frac;
+            const cracks = Math.min(5, Math.ceil(dmgFrac * 5));
+            ctx.strokeStyle = pal.arenaBg;
+            ctx.lineWidth = 1.9;
+            ctx.lineCap = 'round';
+            for (let c = 0; c < cracks; c++) {
+              const ang = -0.6 + c * 1.25;
+              const r0 = e.r * 0.72;
+              const r1 = e.r * 0.98;
+              const mx = e.x + Math.cos(ang + 0.14) * ((r0 + r1) * 0.5);
+              const my = e.y + Math.sin(ang + 0.14) * ((r0 + r1) * 0.5);
+              ctx.beginPath();
+              ctx.moveTo(e.x + Math.cos(ang) * r0, e.y + Math.sin(ang) * r0);
+              ctx.lineTo(mx, my);
+              ctx.lineTo(e.x + Math.cos(ang - 0.08) * r1, e.y + Math.sin(ang - 0.08) * r1);
+              ctx.stroke();
+            }
+          }
           ctx.restore();
         } else if (e.type === 'bomb' && e.alive !== false) {
           ctx.save();
@@ -677,6 +768,25 @@
           } else {
             drawRegularPolygon(ctx, e.x, e.y, e.r * 0.64, hp === 2 ? 4 : 6, hp === 2 ? 0 : Math.PI / 6);
             ctx.stroke();
+          }
+
+          // Rachaduras progressivas quando cristal blindado (2-3 HP) já sofreu dano
+          if ((e.maxHp || 1) > 1 && hp < e.maxHp && !isMicro) {
+            const dmg = e.maxHp - hp;
+            ctx.strokeStyle = pal.arenaBg;
+            ctx.globalAlpha = 0.85;
+            ctx.lineWidth = 1.7;
+            ctx.lineCap = 'round';
+            const crackAngles = dmg >= 2 ? [-0.9, 0.7, 2.3] : [-0.8, 1.9];
+            for (const ang of crackAngles) {
+              const rMid = e.r * 0.55;
+              const rOut = e.r * 0.96;
+              ctx.beginPath();
+              ctx.moveTo(e.x + Math.cos(ang) * (e.r * 0.2), e.y + Math.sin(ang) * (e.r * 0.2));
+              ctx.lineTo(e.x + Math.cos(ang + 0.22) * rMid, e.y + Math.sin(ang + 0.22) * rMid);
+              ctx.lineTo(e.x + Math.cos(ang - 0.06) * rOut, e.y + Math.sin(ang - 0.06) * rOut);
+              ctx.stroke();
+            }
           }
 
           // Número de impactos restantes para HP >= 2 (ou todos se Modo Daltônico)

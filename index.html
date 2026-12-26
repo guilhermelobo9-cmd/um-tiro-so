@@ -90,6 +90,7 @@
       <button data-tool="crystal" class="tool-chip" type="button"><span data-ico="crystal"></span>Cristal</button>
       <button data-tool="bomb" class="tool-chip" type="button"><span data-ico="bomb"></span>Bomba</button>
       <button data-tool="lightning" class="tool-chip" type="button"><span data-ico="bolt"></span>Raio</button>
+      <button data-tool="prism" class="tool-chip" type="button"><span data-ico="prism"></span>Prisma</button>
       <button data-tool="portal" class="tool-chip" type="button"><span data-ico="portal"></span>Portal ×3</button>
       <button data-tool="vortex" class="tool-chip" type="button"><span data-ico="vortex"></span>Vórtice</button>
       <button data-tool="boss" class="tool-chip" type="button"><span data-ico="crown"></span>Chefe</button>
@@ -122,6 +123,9 @@
             <div id="home-rank-title" class="rank-title">Aprendiz de Faísca</div>
             <div id="home-best-stats" class="rank-sub">Recorde: 0 pts • Combo Máx: ×0</div>
           </div>
+          <button id="btn-open-badges" class="rank-badges-btn" type="button" title="Ver Selos de Maestria">
+            <span data-ico="medal" data-ico-size="14"></span><span id="home-badges-count">0/8</span>
+          </button>
         </div>
 
         <div class="menu-stack">
@@ -191,8 +195,9 @@
           </button>
           <button id="btn-res-hint" class="ghost-btn btn-inline hidden" type="button"><span data-ico="hint"></span>Tentar com Zona de Dica</button>
           <div class="share-row">
+            <button id="btn-res-replay" class="ghost-btn btn-inline" type="button"><span data-ico="replay"></span>Rever Tiro</button>
             <button id="btn-res-story" class="ghost-btn btn-inline" type="button"><span data-ico="camera"></span>Card Stories</button>
-            <button id="btn-res-copy" class="ghost-btn btn-inline hidden" type="button"><span data-ico="copy"></span>Copiar Resultado</button>
+            <button id="btn-res-copy" class="ghost-btn btn-inline hidden" type="button"><span data-ico="copy"></span>Copiar</button>
           </div>
         </div>
       </div>
@@ -225,10 +230,23 @@
           <div class="legend-item"><span class="legend-badge" style="color:#B967FF" data-ico="portal" data-ico-size="20"></span><div><strong>Portais Multiplicadores</strong><small>Dividem cada orbe em 2 ou 3 clones em leque.</small></div></div>
           <div class="legend-item"><span class="legend-badge" style="color:#FF4D4D" data-ico="bomb" data-ico-size="20"></span><div><strong>Bombas de Choque</strong><small>Explodem em área e detonam bombas vizinhas em dominó.</small></div></div>
           <div class="legend-item"><span class="legend-badge" style="color:#5CF2FF" data-ico="bolt" data-ico-size="20"></span><div><strong>Cristal Relâmpago</strong><small>Dispara um raio elétrico cortando a fileira ou cruz inteira.</small></div></div>
+          <div class="legend-item"><span class="legend-badge" style="color:#4DFFE3" data-ico="prism" data-ico-size="20"></span><div><strong>Prisma Divisor</strong><small>Refrata e divide cada esfera em 2 feixes abertos a ±35°.</small></div></div>
           <div class="legend-item"><span class="legend-badge" style="color:#7C5CFF" data-ico="vortex" data-ico-size="20"></span><div><strong>Vórtice Gravitacional</strong><small>Curva a trajetória dos orbes ao redor de escudos.</small></div></div>
           <div class="legend-item"><span class="legend-badge" style="color:#FF1744" data-ico="hazard" data-ico-size="20"></span><div><strong>Anulador Vermelho</strong><small>Perigo! Destrói instantaneamente qualquer orbe que tocar.</small></div></div>
           <div class="legend-item"><span class="legend-badge" style="color:#FF2E93" data-ico="crown" data-ico-size="20"></span><div><strong>Núcleo Chefe</strong><small>Alvo blindado com barra circular de vida — explode em Supernova!</small></div></div>
         </div>
+      </div>
+    </div>
+
+    <!-- Modal de Selos de Maestria (Conquistas) -->
+    <div id="modal-badges" class="modal-backdrop hidden">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="badges-title">
+        <div class="modal-header-inline">
+          <h3 id="badges-title" class="btn-title-row"><span data-ico="medal" data-ico-size="18"></span>Selos de Maestria</h3>
+          <button id="btn-close-badges" class="icon-btn" type="button" aria-label="Fechar">✕</button>
+        </div>
+        <p id="badges-summary" class="modal-note">Desbloqueie selos geométricos dominando cada mecânica do jogo:</p>
+        <div id="badges-grid" class="badges-grid"></div>
       </div>
     </div>
 
