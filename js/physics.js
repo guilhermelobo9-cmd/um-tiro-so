@@ -37,11 +37,14 @@
       this.headless = headless;
       this.W = W;
       this.H = H;
+      this.orbRadius = level.orbRadius || ORB_R;
+      this.salvoCount = level.salvoCount || 1;
       this.maxOrbsLimit = level.maxOrbs || UTS.MAX_ORBS;
       this.baseBounces = level.baseBounces || UTS.BASE_BOUNCES;
       this.isMega = !!level.isMega;
       this.entities = cloneEntities(level.entities);
       this.orbs = [];
+      this.pendingLaunches = [];
       this.pendingBombs = [];
       this.events = [];
       this.time = 0;
@@ -73,7 +76,19 @@
       const a = clamp(angleRad, -Math.PI + 0.14, -0.14);
       this.shotFired = true;
       const b = baseBounces !== null ? baseBounces : this.baseBounces;
-      this.spawnOrb(startX, startY, Math.cos(a) * ORB_SPEED, Math.sin(a) * ORB_SPEED, b);
+      const vx = Math.cos(a) * ORB_SPEED;
+      const vy = Math.sin(a) * ORB_SPEED;
+      this.spawnOrb(startX, startY, vx, vy, b);
+      for (let k = 1; k < this.salvoCount; k++) {
+        this.pendingLaunches.push({
+          triggerAt: this.time + k * 0.055,
+          x: startX,
+          y: startY,
+          vx,
+          vy,
+          b
+        });
+      }
       if (!this.headless) {
         this.events.push({ kind: 'launch', x: startX, y: startY, angle: a });
       }
@@ -87,7 +102,7 @@
         y,
         vx,
         vy,
-        r: ORB_R,
+        r: this.orbRadius,
         bouncesLeft,
         alive: true,
         age: 0,
@@ -163,6 +178,18 @@
     stepSub(dt) {
       if (this.finished || !this.shotFired) return;
       this.time += dt;
+
+      // Dispara bolinhas menores em rajada rápida no mesmo ângulo travado (Modo Demolição)
+      for (let i = this.pendingLaunches.length - 1; i >= 0; i--) {
+        const pl = this.pendingLaunches[i];
+        if (this.time >= pl.triggerAt) {
+          this.pendingLaunches.splice(i, 1);
+          this.spawnOrb(pl.x, pl.y, pl.vx, pl.vy, pl.b);
+          if (!this.headless) {
+            this.events.push({ kind: 'mini_launch', x: pl.x, y: pl.y });
+          }
+        }
+      }
 
       // Processa detonações em cadeia agendadas
       for (let i = this.pendingBombs.length - 1; i >= 0; i--) {
@@ -441,7 +468,7 @@
       }
 
       const anyOrbAlive = this.orbs.some((o) => o.alive);
-      if (!anyOrbAlive && this.pendingBombs.length === 0) {
+      if (!anyOrbAlive && this.pendingBombs.length === 0 && this.pendingLaunches.length === 0) {
         this.finished = true;
         if (!this.headless) {
           this.events.push({
@@ -486,7 +513,7 @@
   }
 
   // Traça a linha pontilhada de mira usando exatamente a mesma geometria da física!
-  UTS.computeAimPreview = function (entities, angleRad, maxLength = 430, maxBounces = 2) {
+  UTS.computeAimPreview = function (entities, angleRad, maxLength = 430, maxBounces = 2, orbR = ORB_R) {
     const a = clamp(angleRad, -Math.PI + 0.14, -0.14);
     let x = UTS.LAUNCHER_X;
     let y = UTS.LAUNCHER_Y;
@@ -530,10 +557,10 @@
       y = nyPos;
 
       let bounced = false;
-      if (x - ORB_R < 0) { x = ORB_R; vx = Math.abs(vx); bounced = true; }
-      else if (x + ORB_R > W) { x = W - ORB_R; vx = -Math.abs(vx); bounced = true; }
-      if (y - ORB_R < 0) { y = ORB_R; vy = Math.abs(vy); bounced = true; }
-      else if (y + ORB_R > H) { y = H - ORB_R; vy = -Math.abs(vy); bounced = true; }
+      if (x - orbR < 0) { x = orbR; vx = Math.abs(vx); bounced = true; }
+      else if (x + orbR > W) { x = W - orbR; vx = -Math.abs(vx); bounced = true; }
+      if (y - orbR < 0) { y = orbR; vy = Math.abs(vy); bounced = true; }
+      else if (y + orbR > H) { y = H - orbR; vy = -Math.abs(vy); bounced = true; }
 
       for (const e of entities) {
         if (e.type === 'bumper') {
@@ -541,7 +568,7 @@
           const dx = x - cp.x;
           const dy = y - cp.y;
           const dist = Math.hypot(dx, dy);
-          const minDist = ORB_R + (e.r || 8);
+          const minDist = orbR + (e.r || 8);
           if (dist <= minDist) {
             const nx = dist > 1e-4 ? dx / dist : 0;
             const ny = dist > 1e-4 ? dy / dist : -1;
@@ -557,7 +584,7 @@
         } else if (e.type === 'crystal' || e.type === 'bomb' || e.type === 'portal' || e.type === 'hazard') {
           const dx = x - e.x;
           const dy = y - e.y;
-          if (dx * dx + dy * dy <= (ORB_R + e.r) ** 2) {
+          if (dx * dx + dy * dy <= (orbR + e.r) ** 2) {
             pts.push({ x, y, hitType: e.type });
             return pts;
           }

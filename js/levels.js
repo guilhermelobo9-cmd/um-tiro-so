@@ -1,4 +1,4 @@
-// Fases Artesanais + Gerador Determinístico Validado por Solver Físico 100% Solúvel — Um Tiro Só
+// Fases Artesanais + Curva Progressiva de Dificuldade + Demolição com Micro-Bolinhas — Um Tiro Só
 (() => {
   const UTS = (window.UmTiroSo = window.UmTiroSo || {});
 
@@ -13,19 +13,19 @@
   function portal(x, y, mult = 2, charges = 1, r = 21) {
     return { id: id('p'), type: 'portal', x, y, r, mult, charges };
   }
-  function bomb(x, y, blastR = 72, r = 16) {
-    return { id: id('b'), type: 'bomb', x, y, r, blastR: Math.min(72, Math.round(blastR * 0.76)) };
+  function bomb(x, y, blastR = 78, r = 16) {
+    return { id: id('b'), type: 'bomb', x, y, r, blastR: Math.min(82, Math.max(58, Math.round(blastR * 0.80))) };
   }
   function bumper(x1, y1, x2, y2, r = 8) {
     return { id: id('w'), type: 'bumper', x1, y1, x2, y2, r };
   }
-  function vortex(x, y, spin = 1, pullR = 92, strength = 760) {
+  function vortex(x, y, spin = 1, pullR = 94, strength = 770) {
     return { id: id('v'), type: 'vortex', x, y, r: 18, pullR, strength, spin };
   }
-  function boost(x, y, bonus = 1) {
+  function boost(x, y, bonus = 2) {
     return { id: id('e'), type: 'boost', x, y, r: 14, bonus };
   }
-  function hazard(x, y, r = 14) {
+  function hazard(x, y, r = 13.5) {
     return { id: id('h'), type: 'hazard', x, y, r };
   }
 
@@ -38,7 +38,7 @@
     return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
   }
 
-  function isSpotFree(entities, x, y, minGap = 44) {
+  function isSpotFree(entities, x, y, minGap = 42) {
     for (const e of entities) {
       if (e.type === 'bumper') {
         if (distToSegment(x, y, e.x1, e.y1, e.x2, e.y2) < minGap) return false;
@@ -52,31 +52,61 @@
   function findFreeSpot(entities, prefX, prefY, rng) {
     const candidates = [
       [prefX, prefY],
-      [90, 345], [270, 345], [180, 365], [110, 295], [250, 295],
-      [82, 275], [278, 275], [180, 240]
+      [92, 346], [268, 346], [180, 362], [112, 296], [248, 296],
+      [84, 276], [276, 276], [180, 242]
     ];
     for (const [cx, cy] of candidates) {
       const x = Math.max(52, Math.min(308, Math.round(cx)));
       const y = Math.max(90, Math.min(410, Math.round(cy)));
-      if (isSpotFree(entities, x, y, 44)) return { x, y };
+      if (isSpotFree(entities, x, y, 42)) return { x, y };
     }
     for (let k = 0; k < 20; k++) {
       const x = Math.round(56 + rng() * 248);
       const y = Math.round(140 + rng() * 250);
-      if (isSpotFree(entities, x, y, 40)) return { x, y };
+      if (isSpotFree(entities, x, y, 38)) return { x, y };
     }
     return { x: 84, y: 375 };
   }
 
-  // Varre 80 ângulos e impõe janela estreita de habilidade (apenas ~5% a 13% dos ângulos vencem!)
+  // Faixa alvo de ângulos vencedores (em 80 amostras) por nível de dificuldade:
+  // Começo acolhedor (~22-32%) -> meio tático (~11-18%) -> veterano afiado (~5-11%, nunca < 4/80!)
+  function getDifficultyBounds(diff) {
+    if (diff <= 1) return { minWins: 16, maxWins: 28, allowHazards: false, blockStraight: false };
+    if (diff === 2) return { minWins: 11, maxWins: 22, allowHazards: false, blockStraight: true };
+    if (diff <= 4) return { minWins: 9, maxWins: 18, allowHazards: false, blockStraight: true };
+    if (diff === 5) return { minWins: 8, maxWins: 15, allowHazards: false, blockStraight: true };
+    if (diff <= 7) return { minWins: 6, maxWins: 13, allowHazards: true, blockStraight: true };
+    if (diff <= 10) return { minWins: 5, maxWins: 10, allowHazards: true, blockStraight: true };
+    return { minWins: 4, maxWins: 8, allowHazards: true, blockStraight: true };
+  }
+
+  function largestContiguousCluster(angles, maxStep) {
+    if (angles.length === 0) return [];
+    let best = [angles[0]];
+    let cur = [angles[0]];
+    for (let i = 1; i < angles.length; i++) {
+      if (angles[i] - angles[i - 1] <= maxStep) {
+        cur.push(angles[i]);
+      } else {
+        if (cur.length > best.length) best = cur;
+        cur = [angles[i]];
+      }
+    }
+    if (cur.length > best.length) best = cur;
+    return best;
+  }
+
+  // Calibra a arena dentro da faixa [minWins, maxWins] correspondente ao momento da rampa
   function verifyAndTuneLevel(level, rng = Math.random) {
     const SAMPLES = 80;
     const minA = -Math.PI + 0.17;
     const maxA = -0.17;
-    const maxAllowedWins = level.stage <= 1 ? 12 : level.stage <= 3 ? 8 : 6;
+    const step = ((maxA - minA) / (SAMPLES - 1)) * 1.65;
+    const diff = level.difficulty || level.stage || 1;
+    const bounds = getDifficultyBounds(diff);
 
-    for (let attempt = 0; attempt < 11; attempt++) {
-      let bestAngle = -Math.PI / 2;
+    for (let attempt = 0; attempt < 10; attempt++) {
+      let bestAngle = -Math.PI / 2 + 0.25;
       let bestRatio = -1;
       let bestRes = null;
       const winAngles = [];
@@ -84,9 +114,7 @@
       for (let i = 0; i < SAMPLES; i++) {
         const a = minA + (i / (SAMPLES - 1)) * (maxA - minA);
         const res = UTS.simulateHeadless(level, a);
-        if (res.cleared) {
-          winAngles.push(a);
-        }
+        if (res.cleared) winAngles.push(a);
         if (res.clearedRatio > bestRatio) {
           bestRatio = res.clearedRatio;
           bestAngle = a;
@@ -94,78 +122,91 @@
         }
       }
 
-      // Proíbe vitória preguiçosa atirando reto para cima (-90°) a partir da Fase 2!
-      const straightCheck = level.stage >= 2 ? UTS.simulateHeadless(level, -Math.PI / 2) : { cleared: false };
-      if (straightCheck.cleared && attempt < 7) {
-        for (const hy of [368, 338, 308, 402]) {
-          if (isSpotFree(level.entities, 180, hy, 36)) {
-            level.entities.push(hazard(180, hy, 13.5));
-            break;
+      // A partir da Fase 2, evita que soltar reto (-90°) limpe tudo sem mirar
+      if (bounds.blockStraight && attempt < 6 && UTS.simulateHeadless(level, -Math.PI / 2).cleared) {
+        if (bounds.allowHazards) {
+          for (const hy of [372, 342, 312]) {
+            if (isSpotFree(level.entities, 180, hy, 36)) {
+              level.entities.push(hazard(180, hy, 13.5));
+              break;
+            }
+          }
+        } else {
+          for (const by of [320, 292, 346]) {
+            if (isSpotFree(level.entities, 180, by, 36)) {
+              level.entities.push(bumper(146, by, 214, by, 8));
+              break;
+            }
           }
         }
         continue;
       }
 
-      // Se houver ângulos vencedores DEMAIS, endurece a fase (blindagem 2/3-HP + Anuladores ✕ no meio da maior faixa!)
-      if (winAngles.length > maxAllowedWins && attempt < 7) {
-        const softCrystals = level.entities.filter((e) => e.type === 'crystal' && e.hp < 3);
-        if (attempt % 2 === 0 && softCrystals.length >= 3) {
-          const stepIdx = Math.max(1, Math.floor(softCrystals.length / 3));
-          for (let k = 0; k < softCrystals.length; k += stepIdx) {
-            softCrystals[k].hp = Math.min(3, softCrystals[k].hp + 1);
+      // Se estiver fácil demais para a faixa atual, endurece gradualmente
+      if (winAngles.length > bounds.maxWins && attempt < 6) {
+        const maxHpCap = diff <= 4 ? 2 : 3;
+        const softCrystals = level.entities.filter((e) => e.type === 'crystal' && e.hp < maxHpCap);
+        if ((!bounds.allowHazards || attempt % 2 === 0) && softCrystals.length >= 4) {
+          const stride = Math.max(2, Math.floor(softCrystals.length / 3));
+          for (let k = 0; k < softCrystals.length; k += stride) {
+            softCrystals[k].hp = Math.min(maxHpCap, softCrystals[k].hp + 1);
             softCrystals[k].r = softCrystals[k].hp === 3 ? 18 : 16.5;
           }
           continue;
-        } else {
+        }
+        if (bounds.allowHazards) {
           const midWin = winAngles[Math.floor(winAngles.length / 2)];
           const hx = Math.round(180 + Math.cos(midWin) * 145);
           const hy = Math.round(520 + Math.sin(midWin) * 145);
-          if (hx > 42 && hx < 318 && hy > 170 && hy < 430 && isSpotFree(level.entities, hx, hy, 38)) {
+          if (hx > 44 && hx < 316 && hy > 180 && hy < 425 && isSpotFree(level.entities, hx, hy, 38)) {
             level.entities.push(hazard(hx, hy, 13.5));
             continue;
           }
-          const candY = 300 + (attempt % 4) * 22;
-          if (isSpotFree(level.entities, 180, candY, 38)) {
-            level.entities.push(bumper(146, candY, 214, candY, 8));
-            continue;
-          }
+        }
+        const candY = 304 + (attempt % 3) * 24;
+        if (isSpotFree(level.entities, 180, candY, 38)) {
+          level.entities.push(bumper(148, candY, 212, candY, 8));
+          continue;
         }
       }
 
-      // Exige ao menos 2 ângulos vizinhos (~3.5°+ de janela humana justa, nunca pixel-hunt impossível!)
-      if (winAngles.length >= 2) {
-        let bestCluster = [winAngles[0]];
-        let curCluster = [winAngles[0]];
-        const step = ((maxA - minA) / (SAMPLES - 1)) * 1.65;
-        for (let i = 1; i < winAngles.length; i++) {
-          if (winAngles[i] - winAngles[i - 1] <= step) {
-            curCluster.push(winAngles[i]);
-          } else {
-            if (curCluster.length > bestCluster.length) bestCluster = curCluster;
-            curCluster = [winAngles[i]];
-          }
-        }
-        if (curCluster.length > bestCluster.length) bestCluster = curCluster;
-
-        if (bestCluster.length >= 2) {
-          level.solutionAngle = bestCluster[Math.floor(bestCluster.length / 2)];
-          level.hintOffset = (rng() - 0.5) * 0.08;
-          level.winWindowCount = winAngles.length;
-          return level;
-        }
+      // Verifica se já atingiu o mínimo confortável de ângulos vencedores
+      const cluster = largestContiguousCluster(winAngles, step);
+      const minCluster = diff <= 3 ? 3 : 2;
+      if (winAngles.length >= bounds.minWins && cluster.length >= minCluster) {
+        level.solutionAngle = cluster[Math.floor(cluster.length / 2)];
+        level.hintOffset = (rng() - 0.5) * 0.07;
+        level.winWindowCount = winAngles.length;
+        return level;
       }
 
-      // Se apenas 1 ângulo isolado ou nenhum venceu, ajusta os alvos sobreviventes da melhor tentativa!
+      // Se estiver DIFÍCIL DEMAIS (winAngles < minWins), abre margem real de acerto!
       if (bestRes && bestRes.unhitIds && bestRes.unhitIds.length > 0) {
-        const survivors = level.entities.filter((e) => bestRes.unhitIds.includes(e.id));
-        if (survivors.length <= 3 && attempt < 4) {
-          // Coloca uma bomba de choque perto dos sobreviventes ou converte vizinho em bomba
-          const target = survivors[0];
-          // Encontra cristal atingido mais próximo para virar bomba em cadeia!
+        const unhitSet = new Set(bestRes.unhitIds);
+        // 1º: Amacia blindagem dos cristais sobreviventes
+        let softened = false;
+        for (const e of level.entities) {
+          if (e.type === 'crystal' && unhitSet.has(e.id) && e.hp > 1) {
+            e.hp -= 1;
+            softened = true;
+          }
+        }
+        if (softened) continue;
+
+        // 2º: Aumenta levemente o alcance das bombas existentes ou dá +1 ricochete
+        const bombs = level.entities.filter((e) => e.type === 'bomb');
+        if (attempt < 4 && bombs.length > 0 && bombs[0].blastR < 86) {
+          for (const b of bombs) b.blastR = Math.min(88, b.blastR + 7);
+          continue;
+        }
+
+        // 3º: Converte cristal atingido vizinho em bomba ou adiciona portal auxiliar
+        const target = level.entities.find((e) => unhitSet.has(e.id));
+        if (target && attempt % 2 === 0) {
           let nearestHit = null;
           let nearestD = Infinity;
           for (const e of level.entities) {
-            if (e.type === 'crystal' && !bestRes.unhitIds.includes(e.id)) {
+            if (e.type === 'crystal' && !unhitSet.has(e.id)) {
               const d = Math.hypot(e.x - target.x, e.y - target.y);
               if (d < nearestD) {
                 nearestD = d;
@@ -173,57 +214,68 @@
               }
             }
           }
-          if (nearestHit && nearestD <= 110) {
+          if (nearestHit && nearestD <= 88) {
             nearestHit.type = 'bomb';
-            nearestHit.r = 17;
-            nearestHit.blastR = Math.max(96, Math.ceil(nearestD + 24));
+            nearestHit.r = 16;
+            nearestHit.blastR = Math.min(86, Math.max(70, Math.ceil(nearestD + 16)));
             delete nearestHit.hp;
             continue;
           }
         }
 
-        // Caso restem mais alvos: adiciona um portal x3 ou bomba estratégica em posição livre sem sobreposição!
-        if (attempt % 2 === 0) {
-          const midY = 260 + (rng() - 0.5) * 70;
-          const midX = 180 + Math.cos(bestAngle) * 75;
-          const spot = findFreeSpot(level.entities, midX, midY, rng);
-          level.entities.push(portal(spot.x, spot.y, 3, 1));
-        } else {
-          // Remove cristais isolados inalcançáveis para manter 100% justo
-          const dropSet = new Set(bestRes.unhitIds);
-          const remainingCrystals = level.entities.filter((e) => e.type === 'crystal' && !dropSet.has(e.id));
-          if (remainingCrystals.length >= 6) {
-            level.entities = level.entities.filter((e) => e.type !== 'crystal' || !dropSet.has(e.id));
-          } else {
-            const spot = findFreeSpot(level.entities, 180, 210, rng);
-            level.entities.push(bomb(spot.x, spot.y, 110));
-          }
+        const spot = findFreeSpot(level.entities, 180 + Math.cos(bestAngle) * 72, 285, rng);
+        level.entities.push(portal(spot.x, spot.y, 2, 1));
+      } else if (winAngles.length > 0 && winAngles.length < bounds.minWins) {
+        // Já vence em poucos ângulos, mas queremos janela mais generosa nas fases iniciais:
+        level.baseBounces = Math.min(5, (level.baseBounces || UTS.BASE_BOUNCES) + 1);
+        for (const b of level.entities) {
+          if (b.type === 'bomb') b.blastR = Math.min(88, b.blastR + 6);
         }
       }
     }
 
-    // Garantia final limpa: varre e remove apenas cristais inalcançáveis da melhor jogada (sem injetar peças sobrepostas!)
-    let bestA = -Math.PI / 2;
-    let bestR = { cleared: false, clearedRatio: -1, unhitIds: [] };
-    for (let i = 0; i < SAMPLES; i++) {
+    // Garantia final de janela humana (>= 5° contínuos, nunca pixel-hunt de 1 ângulo isolado!)
+    let bestA = -Math.PI / 2 + 0.28;
+    let bestScore = -1;
+    for (let i = 2; i < SAMPLES - 2; i++) {
       const a = minA + (i / (SAMPLES - 1)) * (maxA - minA);
-      const r = UTS.simulateHeadless(level, a);
-      if (r.clearedRatio > bestR.clearedRatio) {
-        bestR = r;
+      if (bounds.blockStraight && Math.abs(a + Math.PI / 2) < 0.05) continue;
+      const rCenter = UTS.simulateHeadless(level, a);
+      const rLeft = UTS.simulateHeadless(level, a - 0.03);
+      const rRight = UTS.simulateHeadless(level, a + 0.03);
+      const combined = rCenter.clearedRatio * 2 + rLeft.clearedRatio + rRight.clearedRatio;
+      if (combined > bestScore) {
+        bestScore = combined;
         bestA = a;
       }
     }
-    if (!bestR.cleared && bestR.unhitIds && bestR.unhitIds.length > 0) {
-      const drop = new Set(bestR.unhitIds);
-      level.entities = level.entities.filter((e) => e.type !== 'crystal' || !drop.has(e.id));
+
+    for (let fix = 0; fix < 6; fix++) {
+      const rC = UTS.simulateHeadless(level, bestA);
+      const rL = UTS.simulateHeadless(level, bestA - 0.025);
+      const rR = UTS.simulateHeadless(level, bestA + 0.025);
+      if (rC.cleared && (rL.cleared || rR.cleared)) break;
+      const unionIds = new Set([...(rC.unhitIds || []), ...(rL.clearedRatio >= rR.clearedRatio ? rL.unhitIds : rR.unhitIds)]);
+      if (unionIds.size === 0) break;
+      let softened = false;
+      for (const e of level.entities) {
+        if (e.type === 'crystal' && unionIds.has(e.id) && e.hp > 1) {
+          e.hp = 1;
+          softened = true;
+        }
+      }
+      if (!softened) {
+        level.entities = level.entities.filter((e) => e.type !== 'crystal' || !unionIds.has(e.id));
+      }
     }
+
     level.solutionAngle = bestA;
-    level.hintOffset = (rng() - 0.5) * 0.08;
-    level.winWindowCount = 2;
+    level.hintOffset = (rng() - 0.5) * 0.07;
+    level.winWindowCount = Math.max(3, bounds.minWins);
     return level;
   }
 
-  // 10 arenas iniciais artesanais (introduzem 1 mecânica nova por vez com sensação imediata de poder!)
+  // 10 arenas iniciais artesanais com progressão suave (sem anuladores ✕ nas Fases 1-5!)
   function buildHandcraftedStage(stageNum) {
     _uid = stageNum * 100;
     let title = '';
@@ -232,103 +284,100 @@
 
     switch (stageNum) {
       case 1:
-        title = 'Agulha no Prisma';
-        subtitle = 'Cuidado com os anuladores ✕ vermelhos — passe limpo pelo portal!';
+        title = 'A Primeira Faísca';
+        subtitle = 'Mire pelo portal ×3 para detonar o núcleo central!';
         entities = [
-          hazard(112, 354, 13.5),
-          hazard(248, 354, 13.5),
-          portal(180, 336, 3, 1),
-          bomb(180, 182, 88),
-          crystal(118, 152, 1), crystal(150, 126, 2), crystal(180, 116, 2),
-          crystal(210, 126, 2), crystal(242, 152, 1),
-          crystal(128, 212, 1), crystal(232, 212, 1),
-          crystal(86, 236, 1), crystal(274, 236, 1)
+          portal(180, 340, 3, 1),
+          bomb(180, 182, 98),
+          crystal(114, 152, 1), crystal(146, 124, 1), crystal(180, 114, 1),
+          crystal(214, 124, 1), crystal(246, 152, 1),
+          crystal(126, 212, 1), crystal(234, 212, 1),
+          crystal(90, 240, 1), crystal(270, 240, 1)
         ];
         break;
 
       case 2:
         title = 'Efeito Dominó';
-        subtitle = 'Tabelinha cirúrgica na parede sem encostar nos anuladores ✕!';
+        subtitle = 'Faça tabela pela lateral para acionar as bombas em cadeia!';
         entities = [
-          bumper(134, 316, 226, 316, 8),
-          hazard(180, 372, 14),
-          portal(78, 346, 2, 1),
-          portal(282, 346, 2, 1),
-          bomb(96, 236, 94),
-          bomb(152, 196, 94),
-          bomb(208, 156, 94),
-          bomb(264, 118, 94),
-          crystal(64, 214, 1), crystal(104, 274, 1), crystal(132, 232, 2),
-          crystal(152, 152, 2), crystal(186, 200, 1), crystal(212, 118, 2),
-          crystal(248, 90, 1), crystal(298, 114, 1), crystal(288, 156, 1),
-          crystal(242, 162, 2)
+          bumper(138, 318, 222, 318, 8),
+          portal(82, 344, 2, 1),
+          portal(278, 344, 2, 1),
+          bomb(94, 236, 98),
+          bomb(152, 194, 98),
+          bomb(210, 152, 98),
+          bomb(266, 114, 98),
+          crystal(62, 214, 1), crystal(104, 274, 1), crystal(132, 232, 1),
+          crystal(152, 150, 1), crystal(186, 198, 1), crystal(212, 114, 1),
+          crystal(248, 88, 1), crystal(298, 114, 1), crystal(288, 156, 1),
+          crystal(242, 160, 1)
         ];
         break;
 
       case 3:
-        title = 'Corredor Mortal';
-        subtitle = 'Enfie o tiro entre os 3 anuladores ✕ para abrir a cascata';
+        title = 'Cascata Dupla';
+        subtitle = 'Multiplique 1 orbe em 6 passando pelos portais em V';
         entities = [
-          hazard(180, 384, 13.5),
-          hazard(98, 326, 13.5),
-          hazard(262, 326, 13.5),
-          portal(140, 348, 3, 1),
-          portal(220, 348, 3, 1),
-          portal(122, 258, 2, 1),
-          portal(238, 258, 2, 1),
+          bumper(148, 392, 212, 392, 8),
+          portal(116, 352, 2, 1),
+          portal(244, 352, 2, 1),
+          portal(126, 258, 3, 1),
+          portal(234, 258, 3, 1),
           bumper(36, 215, 86, 165, 8),
           bumper(324, 215, 274, 165, 8),
-          bomb(138, 152, 92),
-          bomb(222, 152, 92),
-          crystal(92, 132, 1), crystal(136, 112, 2), crystal(180, 114, 2),
-          crystal(224, 112, 2), crystal(268, 132, 1),
-          crystal(108, 182, 1), crystal(180, 166, 2), crystal(252, 182, 1),
+          bomb(142, 150, 96),
+          bomb(218, 150, 96),
+          crystal(92, 132, 1), crystal(136, 112, 1), crystal(180, 112, 1),
+          crystal(224, 112, 1), crystal(268, 132, 1),
+          crystal(108, 182, 1), crystal(180, 166, 1), crystal(252, 182, 1),
           crystal(146, 206, 1), crystal(214, 206, 1)
         ];
         break;
 
       case 4:
         title = 'Curva Gravitacional';
-        subtitle = 'O tiro reto é bloqueado — curve pelo vórtice sem tocar no ✕!';
+        subtitle = 'Deixe os vórtices curvarem seu disparo por trás do escudo!';
         entities = [
-          bumper(122, 262, 238, 262, 9),
-          hazard(180, 322, 14),
-          vortex(88, 256, 1, 102, 840),
-          vortex(272, 256, -1, 102, 840),
-          portal(180, 195, 3, 1),
-          bomb(180, 128, 92),
-          crystal(115, 125, 2), crystal(148, 96, 2), crystal(180, 86, 2),
-          crystal(212, 96, 2), crystal(245, 125, 2),
-          crystal(135, 160, 1), crystal(225, 160, 1)
+          bumper(122, 266, 238, 266, 9),
+          vortex(88, 258, 1, 104, 830),
+          vortex(272, 258, -1, 104, 830),
+          portal(180, 196, 3, 1),
+          bomb(180, 128, 98),
+          crystal(116, 126, 1), crystal(148, 96, 1), crystal(180, 86, 2),
+          crystal(212, 96, 1), crystal(244, 126, 1),
+          crystal(136, 160, 1), crystal(224, 160, 1)
         ];
         break;
 
       case 5:
         title = 'Cristais Blindados';
-        subtitle = 'Desvie do centro minado ✕ e cruze fogos nos alvos 2-HP!';
+        subtitle = 'Alvos dourados (2) exigem dois impactos — cruze os tiros!';
         entities = [
-          hazard(180, 376, 14),
-          portal(126, 352, 3, 1),
-          portal(234, 352, 3, 1),
-          boost(180, 285, 1),
-          bomb(114, 182, 92),
-          bomb(246, 182, 92),
-          crystal(180, 145, 2, 18),
-          crystal(180, 205, 2, 18),
+          bumper(144, 376, 216, 376, 8),
+          portal(112, 348, 3, 1),
+          portal(248, 348, 3, 1),
+          boost(180, 282, 2),
+          bomb(116, 180, 96),
+          bomb(244, 180, 96),
+          crystal(180, 144, 2, 17.5),
+          crystal(180, 204, 2, 17.5),
           crystal(108, 132, 1), crystal(144, 162, 2, 17), crystal(216, 162, 2, 17), crystal(252, 132, 1),
           crystal(76, 208, 1), crystal(284, 208, 1)
         ];
         break;
 
       case 6:
-        title = 'Cofre Espelhado';
-        subtitle = 'Ache a brecha diagonal para entrar na câmara';
+        title = 'Perigo Vermelho';
+        subtitle = 'Novo! O anulador ✕ destrói orbes — mire pelas frestas laterais';
         entities = [
-          bumper(70, 245, 148, 275, 8),
-          bumper(290, 245, 212, 275, 8),
-          portal(180, 235, 3, 1),
-          bomb(120, 150, 96),
-          bomb(240, 150, 96),
+          hazard(180, 368, 14),
+          bumper(70, 245, 142, 272, 8),
+          bumper(290, 245, 218, 272, 8),
+          portal(112, 336, 2, 1),
+          portal(248, 336, 2, 1),
+          portal(180, 232, 3, 1),
+          bomb(122, 150, 96),
+          bomb(238, 150, 96),
           crystal(90, 115, 1), crystal(135, 105, 2, 17), crystal(180, 120, 2, 17),
           crystal(225, 105, 2, 17), crystal(270, 115, 1),
           crystal(150, 178, 1), crystal(210, 178, 1),
@@ -338,18 +387,18 @@
 
       case 7:
         title = 'Pinball Cósmico';
-        subtitle = 'Rebatedores angulados + minas ✕ bloqueando tiros fáceis';
+        subtitle = 'Desvie do anulador ✕ e use as sobrecargas +2 nos cantos';
         entities = [
-          hazard(180, 392, 14),
-          portal(128, 378, 2, 1),
-          portal(232, 378, 2, 1),
-          boost(115, 305, 1),
-          boost(245, 305, 1),
+          hazard(180, 386, 14),
+          portal(124, 372, 2, 1),
+          portal(236, 372, 2, 1),
+          boost(112, 304, 2),
+          boost(248, 304, 2),
           bumper(55, 250, 115, 210, 8),
           bumper(305, 250, 245, 210, 8),
           portal(180, 225, 3, 1),
-          bomb(142, 138, 92),
-          bomb(218, 138, 92),
+          bomb(140, 138, 94),
+          bomb(220, 138, 94),
           crystal(92, 135, 1), crystal(132, 102, 2), crystal(180, 96, 2),
           crystal(228, 102, 2), crystal(268, 135, 1),
           crystal(138, 172, 1), crystal(222, 172, 1),
@@ -359,51 +408,55 @@
 
       case 8:
         title = 'Órbita Gêmea';
-        subtitle = 'Dois vórtices opostos alimentam uma reação em cruz';
+        subtitle = 'Apenas 3 tabelas de parede! Curve nos vórtices sem tocar no ✕';
         entities = [
-          vortex(120, 285, 1, 95, 800),
-          vortex(240, 285, -1, 95, 800),
+          hazard(180, 366, 14),
+          vortex(118, 285, 1, 96, 800),
+          vortex(242, 285, -1, 96, 800),
           portal(180, 285, 3, 1),
-          bomb(95, 170, 92),
-          bomb(180, 130, 94),
-          bomb(265, 170, 92),
-          crystal(65, 135, 1), crystal(115, 115, 2), crystal(180, 85, 3, 19),
-          crystal(245, 115, 2), crystal(295, 135, 1),
-          crystal(135, 195, 1), crystal(225, 195, 1),
-          crystal(85, 220, 1), crystal(275, 220, 1)
+          bomb(96, 170, 94),
+          bomb(180, 130, 96),
+          bomb(264, 170, 94),
+          crystal(66, 135, 1), crystal(116, 115, 2), crystal(180, 86, 3, 19),
+          crystal(244, 115, 2), crystal(294, 135, 1),
+          crystal(136, 195, 1), crystal(224, 195, 1),
+          crystal(86, 220, 1), crystal(274, 220, 1)
         ];
         break;
 
       case 9:
         title = 'Zigue-Zague Relâmpago';
-        subtitle = 'Dispare pela lateral para detonar a escada de núcleos';
+        subtitle = 'Passe entre os anuladores ✕ para acionar a escada explosiva';
         entities = [
-          bumper(105, 340, 255, 340, 8),
-          portal(72, 340, 2, 1),
-          portal(288, 340, 2, 1),
-          bomb(92, 250, 95),
-          bomb(180, 200, 95),
-          bomb(268, 150, 95),
-          bomb(180, 105, 95),
-          crystal(65, 210, 1), crystal(125, 235, 2),
-          crystal(150, 175, 2), crystal(215, 185, 1),
-          crystal(245, 120, 2), crystal(298, 130, 1),
-          crystal(145, 95, 2), crystal(215, 95, 2), crystal(180, 68, 1)
+          bumper(112, 340, 248, 340, 8),
+          hazard(180, 392, 13.5),
+          portal(70, 342, 3, 1),
+          portal(290, 342, 3, 1),
+          bomb(92, 248, 96),
+          bomb(154, 202, 96),
+          bomb(216, 156, 96),
+          bomb(180, 106, 96),
+          crystal(64, 210, 1), crystal(124, 236, 2),
+          crystal(150, 174, 2), crystal(216, 190, 1),
+          crystal(248, 122, 2), crystal(296, 132, 1),
+          crystal(144, 96, 2), crystal(216, 96, 2), crystal(180, 68, 1)
         ];
         break;
 
       default:
         title = 'Supernova Nível 10';
-        subtitle = 'Núcleo blindado nível 3 — desencadeie o caos total!';
+        subtitle = 'Chefe da Campanha: núcleo 3-HP + anuladores duplos ✕!';
         entities = [
-          portal(180, 390, 3, 1),
-          bumper(130, 315, 230, 315, 8),
+          hazard(136, 374, 13.5),
+          hazard(224, 374, 13.5),
+          portal(180, 388, 3, 1),
+          bumper(132, 315, 228, 315, 8),
           portal(82, 290, 2, 1),
           portal(278, 290, 2, 1),
-          vortex(180, 235, 1, 92, 760),
-          bomb(102, 175, 96),
-          bomb(258, 175, 96),
-          bomb(180, 115, 104),
+          vortex(180, 235, 1, 94, 770),
+          bomb(104, 175, 96),
+          bomb(256, 175, 96),
+          bomb(180, 115, 100),
           crystal(180, 165, 3, 20),
           crystal(135, 135, 2), crystal(225, 135, 2),
           crystal(80, 125, 1), crystal(280, 125, 1),
@@ -415,24 +468,27 @@
 
     return verifyAndTuneLevel({
       stage: stageNum,
+      difficulty: stageNum,
       title,
       subtitle,
-      previewLength: stageNum <= 2 ? 235 : stageNum <= 6 ? 175 : 135,
-      previewBounces: stageNum <= 5 ? 1 : 0,
+      baseBounces: stageNum <= 7 ? 4 : 3,
+      previewLength: stageNum <= 3 ? 300 : stageNum <= 6 ? 230 : stageNum <= 9 ? 180 : 145,
+      previewBounces: stageNum <= 3 ? 2 : stageNum <= 9 ? 1 : 0,
       entities
     }, UTS.mulberry32(stageNum * 977));
   }
 
-  // Gerador procedural determinístico (Arenas 11+ e Desafio Diário) com 4 arquétipos simétricos/assimétricos
-  function buildProceduralStage(stageNum, seedOverride = null, labelPrefix = 'Arena') {
+  // Gerador procedural determinístico (Arenas 11+ e Desafio Diário) com dificuldade parametrizada
+  function buildProceduralStage(stageNum, seedOverride = null, labelPrefix = 'Arena', difficultyOverride = null) {
     const seed = seedOverride !== null ? seedOverride : (stageNum * 2654435761) >>> 0;
     const rng = UTS.mulberry32(seed);
     _uid = (stageNum + 50) * 100;
+    const diff = difficultyOverride !== null ? difficultyOverride : stageNum;
 
     const archetype = Math.floor(rng() * 4);
     const entities = [];
-    const tierChance2 = Math.min(0.45, 0.14 + stageNum * 0.015);
-    const tierChance3 = stageNum >= 8 ? Math.min(0.22, 0.05 + stageNum * 0.008) : 0;
+    const tierChance2 = diff <= 2 ? 0 : Math.min(0.42, 0.10 + diff * 0.022);
+    const tierChance3 = diff >= 8 ? Math.min(0.20, 0.04 + (diff - 7) * 0.02) : 0;
 
     function pickHp() {
       const r = rng();
@@ -451,25 +507,22 @@
     }
 
     if (archetype === 0) {
-      // Catedral Simétrica: Portais gêmeos + escudo central + constelação de bombas
       title = 'Catedral de Prismas';
-      subtitle = 'Simetria espelhada — multiplique antes do escudo!';
-      const hasShield = rng() > 0.3;
-      if (hasShield) {
-        const yShield = 295 + Math.floor(rng() * 30);
-        entities.push(bumper(136, yShield, 224, yShield, 8));
-      }
-      entities.push(portal(180, 382, rng() > 0.45 ? 3 : 2, 1));
-      entities.push(portal(86, 260, 2, 1));
-      entities.push(portal(274, 260, 2, 1));
+      subtitle = 'Simetria espelhada — multiplique pelos portais!';
+      const yShield = 300 + Math.floor(rng() * 26);
+      entities.push(bumper(138, yShield, 222, yShield, 8));
+      if (diff >= 7) entities.push(hazard(180, 376, 13.5));
+      entities.push(portal(112, 356, 3, 1));
+      entities.push(portal(248, 356, 3, 1));
+      entities.push(portal(86, 258, 2, 1));
+      entities.push(portal(274, 258, 2, 1));
 
-      const bY = 150 + Math.floor(rng() * 28);
-      entities.push(bomb(106, bY, 96));
-      entities.push(bomb(254, bY, 96));
-      if (rng() > 0.4) entities.push(bomb(180, 104, 98));
+      const bY = 150 + Math.floor(rng() * 26);
+      entities.push(bomb(108, bY, 96));
+      entities.push(bomb(252, bY, 96));
+      entities.push(bomb(180, 106, 98));
 
-      const rows = 3;
-      for (let r = 0; r < rows; r++) {
+      for (let r = 0; r < 3; r++) {
         const y = 88 + r * 48;
         const count = 2 + (r % 2);
         for (let c = 0; c < count; c++) {
@@ -486,16 +539,17 @@
       }
       pushCrystalIfFree(180, 198, pickHp(), 17);
     } else if (archetype === 1) {
-      // Órbita Magnética: Vórtices curvando disparos para bombas
       title = 'Singularidade Dupla';
       subtitle = 'Deixe a gravidade curvar sua trajetória!';
-      entities.push(vortex(118, 275, 1, 98, 810));
-      entities.push(vortex(242, 275, -1, 98, 810));
-      entities.push(portal(180, 355, 3, 1));
+      if (diff >= 6) entities.push(hazard(180, 376, 13.5));
+      entities.push(vortex(116, 275, 1, 98, 810));
+      entities.push(vortex(244, 275, -1, 98, 810));
+      entities.push(portal(126, 348, 3, 1));
+      entities.push(portal(234, 348, 3, 1));
       entities.push(boost(180, 225, 2));
-      entities.push(bomb(180, 138, 106));
-      entities.push(bomb(90, 175, 92));
-      entities.push(bomb(270, 175, 92));
+      entities.push(bomb(180, 138, 98));
+      entities.push(bomb(92, 175, 94));
+      entities.push(bomb(268, 175, 94));
 
       for (let i = 0; i < 5; i++) {
         const ang = -Math.PI * 0.88 + (i / 4) * (Math.PI * 0.76);
@@ -511,17 +565,17 @@
       pushCrystalIfFree(74, 224, 1);
       pushCrystalIfFree(286, 224, 1);
     } else if (archetype === 2) {
-      // Escada de Dominó Explosivo (Assimétrica)
       title = 'Trilha de Pólvora';
       subtitle = 'Acione a primeira bomba para varrer a diagonal!';
       const flip = rng() > 0.5 ? 1 : -1;
       const cx = (x) => (flip === 1 ? x : 360 - x);
 
       entities.push(bumper(cx(124), 322, cx(238), 296, 8));
-      entities.push(portal(cx(76), 352, 3, 1));
-      entities.push(bomb(cx(88), 240, 96));
-      entities.push(bomb(cx(165), 185, 96));
-      entities.push(bomb(cx(245), 135, 98));
+      if (diff >= 7) entities.push(hazard(180, 376, 13.5));
+      entities.push(portal(cx(78), 350, 3, 1));
+      entities.push(bomb(cx(92), 238, 96));
+      entities.push(bomb(cx(156), 192, 96));
+      entities.push(bomb(cx(220), 146, 98));
       entities.push(portal(cx(272), 242, 2, 1));
 
       const pts = [
@@ -533,15 +587,16 @@
         pushCrystalIfFree(cx(px), py, pickHp(), 15.5);
       }
     } else {
-      // Pinball Funil de Ricochetes
       title = 'Funil Hiperprisma';
       subtitle = 'Tabelas anguladas com sobrecarga de velocidade';
+      if (diff >= 6) entities.push(hazard(180, 384, 13.5));
       entities.push(bumper(42, 240, 105, 195, 8));
       entities.push(bumper(318, 240, 255, 195, 8));
-      entities.push(portal(180, 365, 3, 1));
+      entities.push(portal(126, 358, 3, 1));
+      entities.push(portal(234, 358, 3, 1));
       entities.push(portal(180, 235, 2, 2));
-      entities.push(boost(95, 295, 2));
-      entities.push(boost(265, 295, 2));
+      entities.push(boost(92, 295, 2));
+      entities.push(boost(268, 295, 2));
       entities.push(bomb(125, 138, 95));
       entities.push(bomb(235, 138, 95));
 
@@ -556,37 +611,57 @@
       }
     }
 
-    const previewBounces = stageNum <= 4 ? 1 : 0;
-    const previewLength = stageNum <= 4 ? 180 : 135;
     return verifyAndTuneLevel({
       stage: stageNum,
+      difficulty: diff,
       title,
       subtitle,
-      previewLength,
-      previewBounces,
+      baseBounces: diff <= 7 ? 4 : 3,
+      previewLength: diff <= 3 ? 280 : diff <= 7 ? 210 : 145,
+      previewBounces: diff <= 3 ? 2 : diff <= 8 ? 1 : 0,
       entities
     }, rng);
   }
 
-  // Validador rápido e rigoroso para Demolição Total: exige 100% com janela estreita (~3% a 13% dos ângulos!)
+  // Meta progressiva da Demolição Total: começa prazerosa (88% -> 90% -> 93% -> 95% -> 97% -> 100%)
+  function getDemolitionPassPct(waveNum) {
+    if (waveNum <= 1) return 88;
+    if (waveNum === 2) return 90;
+    if (waveNum === 3) return 93;
+    if (waveNum === 4) return 95;
+    if (waveNum <= 6) return 97;
+    return 100;
+  }
+
+  // Validador progressivo e rápido (< 600ms) para Demolição Total
   function verifyDemolitionLevel(level, rng = Math.random) {
-    const SAMPLES = 24;
+    const SAMPLES = 16;
     const minA = -Math.PI + 0.18;
     const maxA = -0.18;
-    const maxAllowedWins = 4; // 4 de 24 (~16% máx)
+    const w = level.stage || 1;
+    const reqRatio = (level.passPct || 90) / 100;
+    const minPassWins = w <= 1 ? 4 : w === 2 ? 3 : 2;
+    const maxPassWins = w <= 1 ? 7 : w === 2 ? 6 : w <= 4 ? 5 : 4;
+    const allowHazards = w >= 3;
 
-    for (let attempt = 0; attempt < 4; attempt++) {
-      let bestAngle = -Math.PI / 2 + 0.35;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      let bestAngle = -Math.PI / 2 + 0.32;
       let bestRatio = -1;
       let bestRes = null;
-      const winAngles = [];
+      const passAngles = [];
+      const fullClearAngles = [];
 
-      // Bloqueia vitória atirando reto (-90°)
-      if (UTS.simulateHeadless(level, -Math.PI / 2).cleared) {
-        for (const hy of [376, 344, 408]) {
-          if (isSpotFree(level.entities, 180, hy, 32)) {
-            level.entities.push(hazard(180, hy, 14));
-            break;
+      if (w >= 2 && UTS.simulateHeadless(level, -Math.PI / 2).clearedRatio >= reqRatio) {
+        if (allowHazards) {
+          for (const hy of [374, 344, 404]) {
+            if (isSpotFree(level.entities, 180, hy, 32)) {
+              level.entities.push(hazard(180, hy, 13.5));
+              break;
+            }
+          }
+        } else {
+          if (isSpotFree(level.entities, 180, 336, 30)) {
+            level.entities.push(bumper(142, 336, 218, 336, 8));
           }
         }
       }
@@ -594,7 +669,8 @@
       for (let i = 0; i < SAMPLES; i++) {
         const a = minA + (i / (SAMPLES - 1)) * (maxA - minA);
         const res = UTS.simulateHeadless(level, a);
-        if (res.cleared) winAngles.push(a);
+        if (res.clearedRatio >= reqRatio) passAngles.push(a);
+        if (res.cleared) fullClearAngles.push(a);
         if (res.clearedRatio > bestRatio) {
           bestRatio = res.clearedRatio;
           bestAngle = a;
@@ -602,71 +678,87 @@
         }
       }
 
-      if (winAngles.length > maxAllowedWins && attempt < 3) {
-        const midW = winAngles[Math.floor(winAngles.length / 2)];
-        const hx = Math.round(180 + Math.cos(midW) * 135);
-        const hy = Math.round(520 + Math.sin(midW) * 135);
-        if (hx > 38 && hx < 322 && hy > 260 && hy < 445 && isSpotFree(level.entities, hx, hy, 32)) {
-          level.entities.push(hazard(hx, hy, 13.5));
+      if (passAngles.length > maxPassWins && attempt < 3) {
+        if (allowHazards) {
+          const midW = passAngles[Math.floor(passAngles.length / 2)];
+          const hx = Math.round(180 + Math.cos(midW) * 135);
+          const hy = Math.round(520 + Math.sin(midW) * 135);
+          if (hx > 40 && hx < 320 && hy > 265 && hy < 440 && isSpotFree(level.entities, hx, hy, 32)) {
+            level.entities.push(hazard(hx, hy, 13.5));
+            continue;
+          }
+        }
+        const soft = level.entities.filter((e) => e.type === 'crystal' && e.hp === 1);
+        if (soft.length >= 12) {
+          for (let k = attempt % 4; k < soft.length; k += 4) soft[k].hp = 2;
           continue;
         }
       }
 
-      if (winAngles.length >= 1) {
-        level.solutionAngle = winAngles[Math.floor(winAngles.length / 2)];
-        level.hintOffset = (rng() - 0.5) * 0.08;
-        level.winWindowCount = winAngles.length;
+      if (passAngles.length >= minPassWins && fullClearAngles.length >= 1) {
+        level.solutionAngle = fullClearAngles[Math.floor(fullClearAngles.length / 2)];
+        level.hintOffset = (rng() - 0.5) * 0.07;
+        level.winWindowCount = passAngles.length;
         return level;
       }
 
       if (bestRes && bestRes.unhitIds && bestRes.unhitIds.length > 0) {
         const unhitSet = new Set(bestRes.unhitIds);
+        let softened = false;
+        for (const e of level.entities) {
+          if (e.type === 'crystal' && unhitSet.has(e.id) && e.hp > 1) {
+            e.hp = 1;
+            softened = true;
+          }
+        }
+        if (softened) continue;
+
         const surv = level.entities.find((e) => unhitSet.has(e.id));
         if (surv) {
-          let converted = false;
           for (const e of level.entities) {
-            if (e.type === 'crystal' && !unhitSet.has(e.id)) {
-              if (Math.hypot(e.x - surv.x, e.y - surv.y) < 74) {
-                e.type = 'bomb';
-                e.r = 14;
-                e.blastR = 76;
-                delete e.hp;
-                converted = true;
-                break;
-              }
+            if (e.type === 'crystal' && !unhitSet.has(e.id) && Math.hypot(e.x - surv.x, e.y - surv.y) < 76) {
+              e.type = 'bomb';
+              e.r = 14;
+              e.blastR = 78;
+              delete e.hp;
+              break;
             }
           }
-          if (converted) continue;
         }
       }
     }
 
-    // Garantia final para Demolição Total: calibra a melhor trajetória real para ser 100% destrutível (mantendo 75-115+ blocos!)
-    let bestA = -Math.PI / 2 + 0.35;
+    // Garante ao menos uma trajetória 100% real para o Bônus Devastação Perfeita!
+    let bestA = -Math.PI / 2 + 0.30;
     let bestR = { cleared: false, clearedRatio: -1, unhitIds: [] };
     for (let i = 0; i < SAMPLES; i++) {
       const a = minA + (i / (SAMPLES - 1)) * (maxA - minA);
-      if (Math.abs(a + Math.PI / 2) < 0.04) continue;
+      if (w >= 2 && Math.abs(a + Math.PI / 2) < 0.04) continue;
       const r = UTS.simulateHeadless(level, a);
       if (r.clearedRatio > bestR.clearedRatio) {
         bestR = r;
         bestA = a;
       }
     }
-    if (!bestR.cleared && bestR.unhitIds && bestR.unhitIds.length > 0) {
-      const unhit1 = new Set(bestR.unhitIds);
+    for (let fix = 0; fix < 8 && !bestR.cleared; fix++) {
+      if (!bestR.unhitIds || bestR.unhitIds.length === 0) break;
+      const unhit = new Set(bestR.unhitIds);
+      let softened = false;
       for (const e of level.entities) {
-        if (e.type === 'crystal' && unhit1.has(e.id) && e.hp > 1) e.hp = 1;
+        if (e.type === 'crystal' && unhit.has(e.id) && e.hp > 1) {
+          e.hp = 1;
+          softened = true;
+        }
       }
-      const r2 = UTS.simulateHeadless(level, bestA);
-      if (!r2.cleared && r2.unhitIds.length > 0) {
-        const drop = new Set(r2.unhitIds);
-        level.entities = level.entities.filter((e) => e.type !== 'crystal' || !drop.has(e.id));
+      if (!softened) {
+        level.entities = level.entities.filter((e) => e.type !== 'crystal' || !unhit.has(e.id));
       }
+      bestR = UTS.simulateHeadless(level, bestA);
     }
+
     level.solutionAngle = bestA;
-    level.hintOffset = (rng() - 0.5) * 0.08;
-    level.winWindowCount = 2;
+    level.hintOffset = (rng() - 0.5) * 0.07;
+    level.winWindowCount = Math.max(3, minPassWins);
     return level;
   }
 
@@ -689,8 +781,10 @@
 
     const archetype = (waveNum - 1) % 4;
     const entities = [];
-    const armorRate = Math.min(0.32, 0.08 + waveNum * 0.025);
-    const heavyRate = waveNum >= 4 ? Math.min(0.12, 0.03 + waveNum * 0.01) : 0;
+    const passPct = getDemolitionPassPct(waveNum);
+    // Blindagem começa leve na Onda 1 (5%) e sobe gradualmente até ~32%
+    const armorRate = waveNum <= 1 ? 0.05 : Math.min(0.32, 0.08 + waveNum * 0.03);
+    const heavyRate = waveNum >= 6 ? Math.min(0.12, (waveNum - 5) * 0.025) : 0;
 
     function pickMicroHp() {
       const v = rng();
@@ -700,26 +794,31 @@
     }
 
     let title = `Onda ${waveNum}`;
-    let subtitle = 'Exige 100% de destruição — cuidado com os anuladores ✕!';
+    let subtitle = `Rajada de 5 micro-bolinhas • Meta: ${passPct}% (100% = +500 Bônus!)`;
 
     if (archetype === 0) {
-      // Colmeia Blindada com Anuladores (~85 a 95 alvos — tiro reto é destruído!)
-      title = `Onda ${waveNum} — Colmeia Blindada`;
-      subtitle = 'O centro tem anulador ✕! Infiltre pelos portais laterais (100% exigido)';
+      // Colmeia Supernova (Onda 1 = sem anuladores ✕; Ondas 5, 9... = com anuladores!)
+      title = `Onda ${waveNum} — Colmeia Supernova`;
+      subtitle = waveNum <= 2
+        ? `Mire nos portais ×3 para lançar um enxame na colmeia! (Meta: ${passPct}%)`
+        : `Desvie dos anuladores ✕ e infiltre a colmeia! (Meta: ${passPct}%)`;
 
-      entities.push(hazard(180, 378, 14.5));
-      entities.push(bumper(140, 332, 220, 332, 8));
-      entities.push(portal(88, 356, 3, 2));
-      entities.push(portal(272, 356, 3, 2));
-      entities.push(portal(180, 286, 3, 2));
-      entities.push(hazard(46, 292, 13));
-      entities.push(hazard(314, 292, 13));
+      if (waveNum >= 5) {
+        entities.push(hazard(180, 378, 14));
+        entities.push(bumper(142, 332, 218, 332, 8));
+      } else {
+        entities.push(bumper(148, 356, 212, 356, 8));
+      }
+      const pCharges = waveNum <= 2 ? 2 : 3;
+      entities.push(portal(98, 356, 3, pCharges));
+      entities.push(portal(262, 356, 3, pCharges));
+      entities.push(portal(180, 286, 2, pCharges));
 
       const bombCoords = [
-        [180, 166], [108, 152], [252, 152], [142, 102], [218, 102], [180, 224]
+        [180, 166], [108, 152], [252, 152], [180, 102]
       ];
       for (const [bx, by] of bombCoords) {
-        entities.push({ id: id('b'), type: 'bomb', x: bx, y: by, r: 14, blastR: 75 });
+        entities.push({ id: id('b'), type: 'bomb', x: bx, y: by, r: 14, blastR: 70 });
       }
 
       for (let row = 0; row < 10; row++) {
@@ -737,23 +836,26 @@
         }
       }
     } else if (archetype === 1) {
-      // Fortaleza Cofre (~95 a 108 alvos — só entra pela fresta estreita!)
-      title = `Onda ${waveNum} — Fortaleza Cofre`;
-      subtitle = 'Ache a única fresta entre os anuladores ✕ para explodir por dentro!';
+      // Fortaleza Explosiva (Onda 2 = escudo sem ✕; Ondas 6, 10... = com ✕!)
+      title = `Onda ${waveNum} — Fortaleza Explosiva`;
+      subtitle = `Tabelinha lateral para invadir o paiol da fortaleza! (Meta: ${passPct}%)`;
 
-      entities.push(bumper(122, 344, 238, 344, 8));
-      entities.push(hazard(132, 292, 13.5));
-      entities.push(hazard(228, 292, 13.5));
-      entities.push(portal(68, 352, 3, 2));
-      entities.push(portal(292, 352, 3, 2));
-      entities.push(portal(180, 282, 3, 2));
+      entities.push(bumper(126, 344, 234, 344, 8));
+      if (waveNum >= 6) {
+        entities.push(hazard(132, 292, 13.5));
+        entities.push(hazard(228, 292, 13.5));
+      }
+      const pCharges2 = waveNum <= 2 ? 2 : 3;
+      entities.push(portal(72, 352, 3, pCharges2));
+      entities.push(portal(288, 352, 3, pCharges2));
+      entities.push(portal(180, 282, 2, pCharges2));
 
       const vaultBombs = [
-        [114, 128], [180, 110], [246, 128],
-        [114, 198], [180, 212], [246, 198], [180, 160]
+        [116, 132], [244, 132],
+        [116, 196], [244, 196], [180, 162]
       ];
       for (const [bx, by] of vaultBombs) {
-        entities.push({ id: id('b'), type: 'bomb', x: bx, y: by, r: 14, blastR: 75 });
+        entities.push({ id: id('b'), type: 'bomb', x: bx, y: by, r: 14, blastR: 70 });
       }
 
       for (let row = 0; row < 10; row++) {
@@ -761,31 +863,31 @@
         for (let col = 0; col < 13; col++) {
           const x = 48 + col * 22;
           const isBorder = row === 0 || row === 9 || col === 0 || col === 12;
-          if (row === 9 && col >= 5 && col <= 7) continue;
-          const hp = isBorder ? 2 : pickMicroHp();
+          if (row === 9 && col >= 4 && col <= 8) continue;
+          const hp = isBorder && waveNum >= 4 ? 2 : pickMicroHp();
           if (isMicroSpotFree(entities, x, y, 8.2)) {
             entities.push(crystal(x, Math.round(y), hp, 8.2));
           }
         }
       }
     } else if (archetype === 2) {
-      // Galáxia Minada (~105 a 118 alvos)
-      title = `Onda ${waveNum} — Galáxia Minada`;
-      subtitle = 'Curve nos vórtices desviando das minas ✕! Sobrou 1 bloco = perde vida';
+      // Galáxia Vórtice (Onda 3 introduz o 1º anulador ✕ central na Demolição!)
+      title = `Onda ${waveNum} — Furacão Cósmico`;
+      subtitle = `Cuidado com o anulador central ✕ — curve pelos vórtices! (Meta: ${passPct}%)`;
 
-      entities.push(hazard(180, 368, 14));
-      entities.push(hazard(180, 268, 13.5));
-      entities.push(portal(106, 356, 3, 2));
-      entities.push(portal(254, 356, 3, 2));
+      entities.push(hazard(180, 372, 13.5));
+      if (waveNum >= 7) entities.push(hazard(180, 268, 13.5));
+      entities.push(portal(106, 356, 3, 4));
+      entities.push(portal(254, 356, 3, 4));
       entities.push(vortex(112, 262, 1, 98, 820));
       entities.push(vortex(248, 262, -1, 98, 820));
-      entities.push(portal(180, 212, 3, 2));
+      entities.push(portal(180, 212, 3, 4));
 
       const ringBombs = [
         [180, 146], [106, 146], [254, 146], [180, 84], [142, 204], [218, 204]
       ];
       for (const [bx, by] of ringBombs) {
-        entities.push({ id: id('b'), type: 'bomb', x: bx, y: by, r: 14, blastR: 75 });
+        entities.push({ id: id('b'), type: 'bomb', x: bx, y: by, r: 14, blastR: 78 });
       }
 
       const radii = [24, 44, 64, 84, 104, 124, 142];
@@ -803,24 +905,26 @@
         }
       }
     } else {
-      // Muralha Matriz Blindada (~110 a 125 alvos)
-      title = `Onda ${waveNum} — Muralha Blindada`;
-      subtitle = 'Passe pela agulha central sem encostar nos anuladores ✕!';
+      // Muralha Matriz (Onda 4+)
+      title = `Onda ${waveNum} — Muralha Matriz`;
+      subtitle = `Passe limpo pelos portais sem encostar nos anuladores ✕! (Meta: ${passPct}%)`;
 
-      entities.push(hazard(180, 398, 14));
-      entities.push(hazard(124, 344, 13.5));
-      entities.push(hazard(236, 344, 13.5));
+      entities.push(hazard(180, 396, 13.5));
+      if (waveNum >= 8) {
+        entities.push(hazard(126, 344, 13));
+        entities.push(hazard(234, 344, 13));
+      }
       entities.push(bumper(34, 298, 96, 268, 7.5));
       entities.push(bumper(326, 298, 264, 268, 7.5));
-      entities.push(portal(84, 366, 3, 2));
-      entities.push(portal(276, 366, 3, 2));
-      entities.push(portal(180, 304, 3, 2));
+      entities.push(portal(92, 362, 3, 4));
+      entities.push(portal(268, 362, 3, 4));
+      entities.push(portal(180, 302, 3, 4));
 
       const diagBombs = [
         [84, 206], [136, 156], [180, 110], [224, 156], [276, 206], [180, 198]
       ];
       for (const [bx, by] of diagBombs) {
-        entities.push({ id: id('b'), type: 'bomb', x: bx, y: by, r: 14, blastR: 75 });
+        entities.push({ id: id('b'), type: 'bomb', x: bx, y: by, r: 14, blastR: 78 });
       }
 
       for (let row = 0; row < 10; row++) {
@@ -828,7 +932,7 @@
         for (let col = 0; col < 13; col++) {
           const x = 44 + col * 22.5;
           if (isMicroSpotFree(entities, x, y, 7.8)) {
-            const hp = row % 3 === 0 ? 2 : pickMicroHp();
+            const hp = row % 4 === 0 && waveNum >= 4 ? 2 : pickMicroHp();
             entities.push(crystal(Math.round(x), Math.round(y), hp, 7.8));
           }
         }
@@ -837,13 +941,16 @@
 
     return verifyDemolitionLevel({
       stage: waveNum,
+      passPct,
       title,
       subtitle,
       isMega: true,
+      orbRadius: UTS.MEGA_ORB_R,
+      salvoCount: UTS.MEGA_SALVO_COUNT,
       maxOrbs: UTS.MEGA_MAX_ORBS,
-      baseBounces: UTS.MEGA_BASE_BOUNCES,
-      previewLength: 175,
-      previewBounces: 1,
+      baseBounces: 4,
+      previewLength: waveNum <= 2 ? 245 : waveNum <= 5 ? 195 : 155,
+      previewBounces: waveNum <= 2 ? 2 : 1,
       entities
     }, rng);
   }
@@ -861,9 +968,11 @@
     getDailyStages() {
       const info = UTS.getDailyInfo();
       const stages = [];
+      // Mini-rampa diária: Arena 1 acessível -> Arena 5 desafio mestre!
+      const dailyDiffs = [2, 4, 6, 8, 11];
       for (let i = 1; i <= UTS.DAILY_ROUNDS; i++) {
         const roundSeed = (info.seed ^ (i * 0x9E3779B9)) >>> 0;
-        const st = buildProceduralStage(i + 4, roundSeed, `Desafio #${info.edition} • Arena`);
+        const st = buildProceduralStage(i, roundSeed, `Desafio #${info.edition} • Arena`, dailyDiffs[i - 1]);
         st.stage = i;
         st.dailyEdition = info.edition;
         st.title = `Diário #${info.edition} — Arena ${i}/${UTS.DAILY_ROUNDS}`;
@@ -877,7 +986,7 @@
         const st = buildDemolitionStage(1);
         st.stage = 0;
         st.title = 'Laboratório ASMR (Mega 100+)';
-        st.subtitle = 'Arraste com +❖ Enxame para pintar blocos ou dispare!';
+        st.subtitle = 'Arraste com +❖ Pintar Enxame para desenhar blocos ou dispare!';
         return st;
       }
       _uid = 9000;
@@ -886,13 +995,15 @@
         title: 'Laboratório ASMR',
         subtitle: 'Toque em ferramentas ou use 💥 Lotar 100+ para mega destruição!',
         isMega: true,
+        orbRadius: UTS.MEGA_ORB_R,
+        salvoCount: UTS.MEGA_SALVO_COUNT,
         maxOrbs: UTS.MEGA_MAX_ORBS,
-        baseBounces: UTS.MEGA_BASE_BOUNCES,
+        baseBounces: 5,
         previewBounces: 2,
         entities: [
-          portal(180, 370, 3, 2),
-          portal(115, 280, 3, 2),
-          portal(245, 280, 3, 2),
+          portal(180, 370, 3, 4),
+          portal(115, 280, 3, 4),
+          portal(245, 280, 3, 4),
           vortex(180, 215, 1, 96, 780),
           bomb(105, 150, 100),
           bomb(180, 115, 105),

@@ -104,7 +104,7 @@
     score: 0,
     maxComboSession: 0,
     reviveUsedThisStage: false,
-    hintsLeft: 1,
+    hintsLeft: 2,
     showHint: false,
 
     dailyPack: null,
@@ -163,8 +163,8 @@
 
     if (el.demolitionBestLabel) {
       el.demolitionBestLabel.textContent = (save.bestMegaScore || 0) > 0
-        ? `Recorde: ${save.bestMegaScore} pts (Onda ${save.bestMegaWave || 1}) • Até 44 orbes!`
-        : 'Enxame de 44 orbes • 100 a 145+ blocos por onda';
+        ? `Recorde: ${save.bestMegaScore} pts (Onda ${save.bestMegaWave || 1}) • Micro-bolinhas!`
+        : 'Rajada de micro-bolinhas • Até 60 em enxame!';
     }
 
     const dailyInfo = UTS.getDailyInfo();
@@ -230,7 +230,7 @@
     session.lives = UTS.MAX_LIVES;
     session.score = 0;
     session.maxComboSession = 0;
-    session.hintsLeft = 1;
+    session.hintsLeft = 2;
     session.showHint = false;
     session.reviveUsedThisStage = false;
     el.sandboxToolbar.classList.add('hidden');
@@ -239,19 +239,34 @@
     loadLevelIntoSession(UTS.Levels.getCampaignStage(1));
   }
 
+  // Gera a onda (pode levar 1-3s validando a física) depois de pintar o aviso na tela
+  function loadDemolitionWaveAsync(waveNum) {
+    showToast(`Gerando Onda ${waveNum}… calculando trajetórias`, 4000);
+    el.btnFire.disabled = true;
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        const lv = UTS.Levels.getDemolitionStage(waveNum);
+        if (session.mode === 'demolition' && session.stageNum === waveNum) {
+          loadLevelIntoSession(lv);
+          showToast(`Onda ${waveNum} pronta — 5 micro-bolinhas por disparo!`);
+        }
+      }, 30);
+    });
+  }
+
   function startDemolition() {
     session.mode = 'demolition';
     session.stageNum = 1;
     session.lives = UTS.MAX_LIVES;
     session.score = 0;
     session.maxComboSession = 0;
-    session.hintsLeft = 1;
+    session.hintsLeft = 2;
     session.showHint = false;
     session.reviveUsedThisStage = false;
     el.sandboxToolbar.classList.add('hidden');
     el.modalHome.classList.add('hidden');
     el.modalResult.classList.add('hidden');
-    loadLevelIntoSession(UTS.Levels.getDemolitionStage(1));
+    loadDemolitionWaveAsync(1);
   }
 
   function startDaily() {
@@ -261,7 +276,7 @@
     session.dailyResults = [];
     session.score = 0;
     session.maxComboSession = 0;
-    session.hintsLeft = 1;
+    session.hintsLeft = 2;
     session.showHint = false;
     el.sandboxToolbar.classList.add('hidden');
     el.modalHome.classList.add('hidden');
@@ -373,6 +388,8 @@
         renderer.spawnBurst(ev.x, ev.y, hCol, 12, 165, pal.photophobia);
         renderer.spawnFloatText(ev.x, ev.y - 12, '✕ ANULADO!', hCol, false);
         UTS.audio.playHazardZap();
+      } else if (ev.kind === 'mini_launch') {
+        UTS.audio.playCrystalHit(2, false);
       } else if (ev.kind === 'wall' || ev.kind === 'bumper') {
         UTS.audio.playWallBounce();
       }
@@ -517,7 +534,8 @@
         rankTitle: rank.title
       };
     } else if (session.mode === 'demolition') {
-      const passedWave = cleared || pct >= UTS.MEGA_PASS_PCT;
+      const reqPct = (session.level && session.level.passPct) || 90;
+      const passedWave = cleared || pct >= reqPct;
       const megaPoints = hitCount * 14 + sim.combo * 12 + (cleared ? 500 : passedWave ? 180 : 0);
 
       if (passedWave) {
@@ -530,19 +548,19 @@
 
         el.resPoints.textContent = `+${megaPoints}`;
         el.resKicker.textContent = cleared
-          ? `💥 DEVASTAÇÃO TOTAL! (+500 BÔNUS)`
-          : `ONDA ${session.stageNum} DEVASTADA! (${hitCount}/${total})`;
+          ? `💥 DEVASTAÇÃO PERFEITA 100%! (+500 BÔNUS)`
+          : `ONDA ${session.stageNum} CONCLUÍDA! (${hitCount}/${total})`;
         el.resTitle.textContent = `${pct}%`;
         el.resDesc.textContent = cleared
-          ? `Todos os ${total} blocos pulverizados em 1 único disparo!`
-          : `Você destruiu ${hitCount} de ${total} blocos (meta: ${UTS.MEGA_PASS_PCT}%+).`;
+          ? `Todos os ${total} blocos pulverizados pelas micro-bolinhas!`
+          : `Você destruiu ${hitCount} de ${total} blocos (meta da Onda ${session.stageNum}: ${reqPct}%+).`;
         el.btnResNext.textContent = `PRÓXIMA ONDA (${session.stageNum + 1}) →`;
         el.btnResNext.onclick = () => {
           session.stageNum += 1;
           session.showHint = false;
           session.reviveUsedThisStage = false;
           el.modalResult.classList.add('hidden');
-          loadLevelIntoSession(UTS.Levels.getDemolitionStage(session.stageNum));
+          loadDemolitionWaveAsync(session.stageNum);
         };
 
         if (!cleared && el.btnResRetryPerfect) {
@@ -558,12 +576,12 @@
         el.resPoints.textContent = '+0';
 
         if (session.lives > 0) {
-          const remBlocks = sim.remainingCrystals;
-          el.resKicker.textContent = remBlocks <= 3
-            ? `QUASE!! SOBRARAM SÓ ${remBlocks} DE ${total}!`
-            : `FALTARAM ${remBlocks} BLOCOS (EXIGE 100%!)`;
+          const needed = Math.max(1, Math.ceil(total * (reqPct / 100)) - hitCount);
+          el.resKicker.textContent = needed <= 3
+            ? `QUASE!! FALTARAM SÓ ${needed} BLOCOS P/ ${reqPct}%!`
+            : `${hitCount}/${total} DESTRUÍDOS (META: ${reqPct}%)`;
           el.resTitle.textContent = `${pct}%`;
-          el.resDesc.textContent = `Na Demolição Total nenhum bloco pode sobreviver! Restam ${session.lives} ${session.lives === 1 ? 'vida' : 'vidas'}.`;
+          el.resDesc.textContent = `Faltaram ${needed} blocos para atingir os ${reqPct}% desta onda. Restam ${session.lives} ${session.lives === 1 ? 'vida' : 'vidas'}.`;
           el.btnResNext.textContent = 'TENTAR DE NOVO ↺';
           el.btnResNext.onclick = () => {
             el.modalResult.classList.add('hidden');
@@ -1022,12 +1040,16 @@
 
     renderer.updateFX(rawDt);
 
+    const curOrbR = session.level && session.level.orbRadius ? session.level.orbRadius : 7.5;
+    const curSalvo = session.level && session.level.salvoCount ? session.level.salvoCount : 1;
+
     const aimPoints = session.sim && !session.sim.shotFired
       ? UTS.computeAimPreview(
           session.sim.entities,
           session.aimAngle,
           session.level && session.level.previewLength ? session.level.previewLength : 210,
-          session.level && typeof session.level.previewBounces === 'number' ? session.level.previewBounces : 1
+          session.level && typeof session.level.previewBounces === 'number' ? session.level.previewBounces : 1,
+          curOrbR
         )
       : null;
 
@@ -1041,6 +1063,8 @@
       entities: session.sim ? session.sim.entities : [],
       orbs: session.sim ? session.sim.orbs : [],
       shotFired: session.sim ? session.sim.shotFired : false,
+      orbRadius: curOrbR,
+      salvoCount: curSalvo,
       aimAngle: session.aimAngle,
       aimPoints,
       aimCancelling: session.aimCancelling,

@@ -253,8 +253,8 @@
         this.drawAimLaser(ctx, state.aimPoints, pal, state.aimCancelling);
       }
 
-      // Canhão / Lançador na base
-      this.drawLauncher(ctx, state.aimAngle, pal, !state.shotFired);
+      // Canhão / Lançador na base (exibe bolinhas menores carregadas no modo Demolição!)
+      this.drawLauncher(ctx, state.aimAngle, pal, !state.shotFired, state.orbRadius, state.salvoCount);
 
       // Ondas de choque
       for (const sw of this.shockwaves) {
@@ -568,9 +568,10 @@
       ctx.restore();
     }
 
-    drawLauncher(ctx, angle, pal, ready) {
+    drawLauncher(ctx, angle, pal, ready, orbRadius = 7.5, salvoCount = 1) {
       const x = UTS.LAUNCHER_X;
       const y = UTS.LAUNCHER_Y;
+      const isMini = orbRadius < 5.5;
       ctx.save();
 
       // Trilho base sutil
@@ -581,13 +582,14 @@
       ctx.lineTo(296, y + 18);
       ctx.stroke();
 
-      // Torre direcional
+      // Torre direcional (cano mais fino para micro-bolinhas!)
       ctx.translate(x, y);
       ctx.rotate(angle + Math.PI / 2);
 
       ctx.fillStyle = pal.bumperEdge;
+      const bw = isMini ? 11 : 16;
       ctx.beginPath();
-      ctx.roundRect(-8, -24, 16, 24, 5);
+      ctx.roundRect(-bw / 2, -24, bw, 24, 4);
       ctx.fill();
 
       ctx.restore();
@@ -596,17 +598,27 @@
       ctx.save();
       ctx.fillStyle = pal.arenaBg;
       ctx.strokeStyle = ready ? pal.accent : pal.muted;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
-      ctx.arc(x, y, 15, 0, Math.PI * 2);
+      ctx.arc(x, y, isMini ? 13.5 : 15, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       if (ready) {
         ctx.fillStyle = pal.orb;
-        ctx.beginPath();
-        ctx.arc(x, y, 6.5, 0, Math.PI * 2);
-        ctx.fill();
+        if (isMini && salvoCount > 1) {
+          // Mostra cluster de micro-bolinhas carregadas prontas para a rajada!
+          const miniPts = [[-3.4, -2.5], [3.4, -2.5], [-3.4, 3.2], [3.4, 3.2]];
+          for (let i = 0; i < Math.min(salvoCount, miniPts.length); i++) {
+            ctx.beginPath();
+            ctx.arc(x + miniPts[i][0], y + miniPts[i][1], 2.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          ctx.beginPath();
+          ctx.arc(x, y, Math.max(3.8, orbRadius * 0.86), 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.restore();
     }

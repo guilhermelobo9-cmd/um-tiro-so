@@ -11,8 +11,10 @@
   UTS.MAX_LIVES = 3;
   UTS.BASE_BOUNCES = 3;
   UTS.MAX_ORBS = 28;
-  UTS.MEGA_BASE_BOUNCES = 5;
-  UTS.MEGA_MAX_ORBS = 38;
+  UTS.MEGA_ORB_R = 4.0;
+  UTS.MEGA_SALVO_COUNT = 5;
+  UTS.MEGA_BASE_BOUNCES = 4;
+  UTS.MEGA_MAX_ORBS = 64;
   UTS.MEGA_PASS_PCT = 100;
 
   // IDs Google AdMob (modo de teste seguro por padrão; pronto p/ Play Store)
