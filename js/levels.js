@@ -338,7 +338,7 @@
 
       case 3:
         title = 'Cascata Elétrica';
-        subtitle = 'Acerte o cristal ⚡ Relâmpago para cortar a fileira inteira!';
+        subtitle = 'Acerte o cristal Relâmpago para cortar a fileira inteira!';
         entities = [
           bumper(148, 392, 212, 392, 8),
           portal(116, 352, 2, 1),
@@ -372,8 +372,8 @@
         break;
 
       case 5:
-        title = '👑 Chefe: Guardião Prisma';
-        subtitle = 'Quebre o Núcleo Chefe (6 HP) usando portais ×3 e raios ⚡!';
+        title = 'Chefe: Guardião Prisma';
+        subtitle = 'Quebre o Núcleo Chefe (6 HP) usando portais ×3 e raios!';
         entities = [
           bumper(144, 376, 216, 376, 8),
           portal(112, 348, 3, 1),
@@ -470,8 +470,8 @@
         break;
 
       default:
-        title = '👑 Chefe: Supernova 10';
-        subtitle = 'Chefe da Campanha (6 HP) + raios ⚡ + anuladores ✕!';
+        title = 'Chefe: Supernova 10';
+        subtitle = 'Chefe da Campanha (6 HP) + raios + anuladores!';
         entities = [
           hazard(134, 376, 13.5),
           hazard(226, 376, 13.5),
@@ -945,8 +945,8 @@
       }
     } else {
       // Muralha do Chefe (Onda 4, 8, 12...)
-      title = `👑 Onda ${waveNum} — Muralha do Chefe`;
-      subtitle = 'Destrua o Chefe central + blocos com raios ⚡!';
+      title = `Onda ${waveNum} — Muralha do Chefe`;
+      subtitle = 'Destrua o Chefe central e os blocos com raios!';
 
       entities.push(hazard(180, 396, 13.5));
       if (waveNum >= 8) {
@@ -1038,7 +1038,7 @@
     if (biome === 5) {
       // Bioma 6: Câmara do Chefe Procedural (Mapas 5, 10, 15...)
       const bossHp = Math.min(10, 5 + Math.floor(mapNum / 5) * 2);
-      title = `👑 Chefe Procedural #${mapNum}`;
+      title = `Chefe Procedural #${mapNum}`;
       subtitle = `Núcleo Chefe (${bossHp} HP) gerado por seed!`;
       const bY = 128 + Math.round((rng() - 0.5) * 24);
       entities.push(boss(180, bY, bossHp, 25));
@@ -1066,8 +1066,8 @@
       }
     } else if (biome === 0) {
       // Bioma 1: Arena Relâmpago Procedural (Rede Elétrica ⚡!)
-      title = `⚡ Rede Elétrica #${mapNum}`;
-      subtitle = 'Dispare nos nós ⚡ para cortar linhas inteiras de cristais!';
+      title = `Rede Elétrica #${mapNum}`;
+      subtitle = 'Dispare nos nós de raio para cortar linhas inteiras!';
       const y1 = 108 + Math.round(rng() * 20);
       const y2 = 178 + Math.round(rng() * 22);
       if (mapNum >= 2) entities.push(bumper(140, 326, 220, 326, 8, tier.allowMoving ? 42 : 0, 1.4));
@@ -1236,14 +1236,14 @@
         const st = buildDemolitionStage(1);
         st.stage = 0;
         st.title = 'Laboratório ASMR (Mega 100+)';
-        st.subtitle = 'Arraste com +❖ Pintar Enxame para desenhar blocos ou dispare!';
+        st.subtitle = 'Arraste com Pintar Enxame para desenhar blocos ou dispare!';
         return st;
       }
       _uid = 9000;
       return {
         stage: 0,
         title: 'Laboratório ASMR',
-        subtitle: 'Toque em ferramentas ou use 💥 Lotar 100+ para mega destruição!',
+        subtitle: 'Toque nas ferramentas ou use Lotar 100+ para mega destruição!',
         isMega: true,
         orbRadius: UTS.MEGA_ORB_R,
         salvoCount: UTS.MEGA_SALVO_COUNT,

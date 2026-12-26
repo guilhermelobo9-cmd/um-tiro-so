@@ -180,35 +180,35 @@
       id: 'classic',
       name: 'Prisma Puro',
       tagline: 'Núcleo luminoso clássico com trilha suave',
-      icon: '⚪',
+      iconKey: 'skinClassic',
       unlockReq: null
     },
     {
       id: 'comet',
       name: 'Cometa Estelar',
       tagline: 'Estrela dourada com rastros de poeira cósmica',
-      icon: '☄️',
+      iconKey: 'skinComet',
       unlockReq: null
     },
     {
       id: 'plasma',
       name: 'Esfera Plasma',
       tagline: 'Arcos elétricos giratórios de alta energia',
-      icon: '⚡',
+      iconKey: 'skinPlasma',
       unlockReq: { type: 'score', value: 500, label: 'Faça 500 pts para desbloquear' }
     },
     {
       id: 'blade',
       name: 'Lâmina Prisma',
       tagline: 'Shuriken geométrica giratória cortando a arena',
-      icon: '✦',
+      iconKey: 'skinBlade',
       unlockReq: { type: 'combo', value: 18, label: 'Faça Combo ×18 para desbloquear' }
     },
     {
       id: 'supernova',
       name: 'Coroa Supernova',
       tagline: 'Halo prismático multicolorido dos mestres',
-      icon: '👑',
+      iconKey: 'skinSupernova',
       unlockReq: { type: 'boss', value: 1, label: 'Destrua 1 Núcleo Chefe para desbloquear' }
     }
   ];
@@ -240,7 +240,7 @@
           scoreMult: 1.25, baseBounces: 4, previewLength: 245, previewBounces: 1,
           minPct: 16, maxPct: 26,
           allowHazards: false, allowMoving: false, blockStraight: true,
-          rulesText: '4 tabelas • Blindagem & ⚡'
+          rulesText: '4 tabelas • Blindagem & Raios'
         };
       }
       if (n <= 9) {
@@ -262,7 +262,7 @@
         };
       }
       return {
-        tier: 5, id: 'legend', label: 'LENDÁRIO', stars: '💀 MESTRE', color: '#B967FF',
+        tier: 5, id: 'legend', label: 'LENDÁRIO', stars: 'MESTRE', color: '#B967FF',
         scoreMult: 2.5, baseBounces: 3, previewLength: 120, previewBounces: 0,
         minPct: 5, maxPct: 9,
         allowHazards: true, allowMoving: true, blockStraight: true,
@@ -311,7 +311,7 @@
       };
     }
     return {
-      tier: 5, id: 'legend', label: 'LENDÁRIO', stars: '💀 MESTRE', color: '#B967FF',
+      tier: 5, id: 'legend', label: 'LENDÁRIO', stars: 'MESTRE', color: '#B967FF',
       scoreMult: 2.5, baseBounces: 4, previewLength: 130, previewBounces: 0,
       passPct: 100, minPct: 5, maxPct: 11,
       allowHazards: true, allowMoving: true, blockStraight: true,
@@ -320,11 +320,11 @@
   };
 
   UTS.RANKS = [
-    { min: 0, title: 'Aprendiz de Faísca', badge: '✦' },
-    { min: 1000, title: 'Arquiteto de Ricochete', badge: '◈' },
-    { min: 3000, title: 'Mestre do Prisma', badge: '❖' },
-    { min: 6500, title: 'Engenheiro do Caos', badge: '✺' },
-    { min: 12000, title: 'Lenda de Um Tiro Só', badge: '👑' }
+    { min: 0, title: 'Aprendiz de Faísca', iconKey: 'crystal' },
+    { min: 1000, title: 'Arquiteto de Ricochete', iconKey: 'portal' },
+    { min: 3000, title: 'Mestre do Prisma', iconKey: 'bolt' },
+    { min: 6500, title: 'Engenheiro do Caos', iconKey: 'bomb' },
+    { min: 12000, title: 'Lenda de Um Tiro Só', iconKey: 'crown' }
   ];
 
   UTS.getPalette = function (themeId, colorblind) {

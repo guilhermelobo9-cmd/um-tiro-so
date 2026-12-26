@@ -17,7 +17,7 @@
     <!-- Cabeçalho Compacto de Jogo -->
     <header class="hud-top" aria-label="Painel da partida">
       <button id="btn-home" class="icon-btn" title="Menu Principal" aria-label="Abrir Menu Principal">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+        <svg class="ui-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
       </button>
 
       <div class="hud-stage-info">
@@ -30,13 +30,13 @@
           <span class="rec-dot"></span><span id="rec-label">REC</span>
         </button>
         <button id="btn-help" class="icon-btn" title="Legenda das peças" aria-label="Abrir legenda das peças">
-          ?
+          <svg class="ui-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.8-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17.2" r="1" fill="currentColor" stroke="none"/></svg>
         </button>
         <button id="btn-photophobia" class="icon-btn" title="Alternar Modo Fotofobia (Baixo Brilho)" aria-label="Alternar Modo Fotofobia">
-          🌙
+          <svg class="ui-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.8 6.8 0 0 0 11 11z"/></svg>
         </button>
         <button id="btn-sound" class="icon-btn" title="Ativar/Desativar Som ASMR" aria-label="Alternar Som">
-          🔊
+          <svg class="ui-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="11,5 6,9 2,9 2,15 6,15 11,19"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.8a9 9 0 0 1 0 12.4"/></svg>
         </button>
       </div>
     </header>
@@ -45,7 +45,7 @@
     <section class="hud-stats" aria-label="Estatísticas em tempo real">
       <div class="stat-chip">
         <span class="stat-label" id="lives-label">VIDAS</span>
-        <span class="stat-val" id="hud-lives">♥♥♥</span>
+        <span class="stat-val hearts-row" id="hud-lives"></span>
       </div>
       <div class="stat-chip">
         <span class="stat-label">ALVOS</span>
@@ -63,10 +63,10 @@
 
     <!-- Subtítulo / Patamar de Dificuldade + Dica da Arena -->
     <div class="stage-subtitle-bar">
-      <span class="diff-pill" id="hud-diff-pill">★☆☆☆ AQUECIMENTO</span>
+      <span class="diff-pill" id="hud-diff-pill">AQUECIMENTO</span>
       <span id="hud-subtitle" class="subtitle-text">Arraste na arena para mirar • Solte para disparar!</span>
-      <button id="btn-seed" class="seed-btn hidden" type="button" title="Copiar ou inserir Seed Procedural">🎲 #0000</button>
-      <button id="btn-turbo" class="turbo-btn hidden" type="button">⏩ 2.5×</button>
+      <button id="btn-seed" class="seed-btn hidden" type="button" title="Copiar ou inserir Seed Procedural">#0000</button>
+      <button id="btn-turbo" class="turbo-btn hidden" type="button">2.5×</button>
     </div>
 
     <!-- Barra de Meta ao Vivo (Modo Demolição Total) -->
@@ -85,18 +85,18 @@
 
     <!-- Barra de Ferramentas do Modo Laboratório ASMR (visível apenas no Sandbox) -->
     <div id="sandbox-toolbar" class="sandbox-toolbar hidden" role="toolbar" aria-label="Ferramentas do Laboratório ASMR">
-      <button data-tool="shoot" class="tool-chip active" type="button">🎯 Atirar</button>
-      <button data-tool="swarm" class="tool-chip" type="button">+❖ Pintar Enxame</button>
-      <button data-tool="crystal" class="tool-chip" type="button">+◆ Cristal</button>
-      <button data-tool="bomb" class="tool-chip" type="button">+✺ Bomba</button>
-      <button data-tool="lightning" class="tool-chip" type="button">+⚡ Raio</button>
-      <button data-tool="portal" class="tool-chip" type="button">+×3 Portal</button>
-      <button data-tool="vortex" class="tool-chip" type="button">+◎ Vórtice</button>
-      <button data-tool="boss" class="tool-chip" type="button">+👑 Chefe</button>
-      <button data-tool="hazard" class="tool-chip" type="button">+✕ Anulador</button>
-      <button id="btn-sandbox-mega" class="tool-chip mega-chip" type="button">💥 Lotar 100+</button>
-      <button id="btn-sandbox-reset" class="tool-chip" type="button">↺ Restaurar</button>
-      <button id="btn-sandbox-clear" class="tool-chip" type="button">🗑 Vazio</button>
+      <button data-tool="shoot" class="tool-chip active" type="button"><span data-ico="target"></span>Atirar</button>
+      <button data-tool="swarm" class="tool-chip" type="button"><span data-ico="swarm"></span>Pintar Enxame</button>
+      <button data-tool="crystal" class="tool-chip" type="button"><span data-ico="crystal"></span>Cristal</button>
+      <button data-tool="bomb" class="tool-chip" type="button"><span data-ico="bomb"></span>Bomba</button>
+      <button data-tool="lightning" class="tool-chip" type="button"><span data-ico="bolt"></span>Raio</button>
+      <button data-tool="portal" class="tool-chip" type="button"><span data-ico="portal"></span>Portal ×3</button>
+      <button data-tool="vortex" class="tool-chip" type="button"><span data-ico="vortex"></span>Vórtice</button>
+      <button data-tool="boss" class="tool-chip" type="button"><span data-ico="crown"></span>Chefe</button>
+      <button data-tool="hazard" class="tool-chip" type="button"><span data-ico="hazard"></span>Anulador</button>
+      <button id="btn-sandbox-mega" class="tool-chip mega-chip" type="button"><span data-ico="demolition"></span>Lotar 100+</button>
+      <button id="btn-sandbox-reset" class="tool-chip" type="button"><span data-ico="reset"></span>Restaurar</button>
+      <button id="btn-sandbox-clear" class="tool-chip" type="button"><span data-ico="trash"></span>Vazio</button>
     </div>
 
     <!-- Barra Inferior de Ajuste Cirúrgico + Dica -->
@@ -104,7 +104,7 @@
       <button id="btn-nudge-left" class="nudge-btn" type="button" title="Ajustar mira -0.6°" aria-label="Inclinar mira para a esquerda">◀ -0.6°</button>
       <button id="btn-fire" class="fire-btn" type="button">DISPARAR 1 TIRO</button>
       <button id="btn-nudge-right" class="nudge-btn" type="button" title="Ajustar mira +0.6°" aria-label="Inclinar mira para a direita">+0.6° ▶</button>
-      <button id="btn-hint" class="hint-btn" type="button" title="Ver corredor de ângulo vencedor">💡 Dica</button>
+      <button id="btn-hint" class="hint-btn" type="button" title="Ver zona aproximada de acerto">Dica (2)</button>
     </footer>
 
     <!-- Modal Inicial / Menu Principal -->
@@ -117,43 +117,43 @@
         </p>
 
         <div class="rank-banner">
-          <span id="home-rank-badge" class="rank-icon">✦</span>
+          <span id="home-rank-badge" class="rank-icon"></span>
           <div class="rank-meta">
             <div id="home-rank-title" class="rank-title">Aprendiz de Faísca</div>
-            <div id="home-best-stats" class="rank-sub">Recorde: 0 pts • Melhor Arena: 1</div>
+            <div id="home-best-stats" class="rank-sub">Recorde: 0 pts • Combo Máx: ×0</div>
           </div>
         </div>
 
         <div class="menu-stack">
           <button id="btn-play-campaign" class="primary-cta" type="button">
-            <span>▶ JOGAR CAMPANHA</span>
-            <small id="campaign-continue-label">1 tiro por arena • Precisão tática</small>
+            <span class="btn-title-row"><span data-ico="play"></span>JOGAR CAMPANHA</span>
+            <small id="campaign-continue-label">1 tiro por arena • Progressão em 5 patamares</small>
           </button>
 
           <button id="btn-play-demolition" class="mega-cta" type="button">
-            <span>💥 DEMOLIÇÃO TOTAL (100+ ALVOS)</span>
-            <small id="demolition-best-label">Rajada de micro-bolinhas • Mega destruição</small>
+            <span class="btn-title-row"><span data-ico="demolition"></span>DEMOLIÇÃO TOTAL (100+ ALVOS)</span>
+            <small id="demolition-best-label">Rajada de 5 micro-bolinhas • Mega destruição</small>
           </button>
 
           <button id="btn-play-procedural" class="secondary-cta proc-cta" type="button">
-            <span>🎲 MAPAS PROCEDURAIS (INFINITO)</span>
+            <span class="btn-title-row"><span data-ico="procedural"></span>MAPAS PROCEDURAIS (INFINITO)</span>
             <small id="procedural-best-label">Mapas inéditos por seed • 6 biomas + Chefes</small>
           </button>
 
           <button id="btn-play-daily" class="secondary-cta" type="button">
-            <span>📅 DESAFIO DIÁRIO</span>
+            <span class="btn-title-row"><span data-ico="daily"></span>DESAFIO DIÁRIO</span>
             <small id="daily-edition-label">5 arenas iguais para todo mundo hoje</small>
           </button>
 
           <button id="btn-play-sandbox" class="secondary-cta" type="button">
-            <span>🧪 LABORATÓRIO ASMR</span>
+            <span class="btn-title-row"><span data-ico="sandbox"></span>LABORATÓRIO ASMR</span>
             <small>Pinte centenas de blocos e monte cascatas</small>
           </button>
         </div>
 
         <div class="settings-row">
-          <button id="btn-open-themes" class="ghost-btn" type="button">🎨 Temas &amp; Skins</button>
-          <button id="btn-toggle-cb" class="ghost-btn" type="button">👁 Daltônico: OFF</button>
+          <button id="btn-open-themes" class="ghost-btn btn-inline" type="button"><span data-ico="themes"></span>Temas &amp; Skins</button>
+          <button id="btn-toggle-cb" class="ghost-btn btn-inline" type="button"><span data-ico="eye"></span>Daltônico: OFF</button>
         </div>
       </div>
     </div>
@@ -184,21 +184,21 @@
 
         <div class="menu-stack">
           <button id="btn-res-next" class="primary-cta" type="button">PRÓXIMA ARENA →</button>
-          <button id="btn-res-retry-perfect" class="ghost-btn hidden" type="button">↺ Tentar 100% Perfeito nesta Onda</button>
+          <button id="btn-res-retry-perfect" class="ghost-btn hidden" type="button">Tentar 100% Perfeito nesta Onda</button>
           <button id="btn-res-revive" class="secondary-cta hidden" type="button">
-            <span>🎬 GANHAR +1 VIDA EXTRA</span>
+            <span class="btn-title-row"><span data-ico="video"></span>GANHAR +1 VIDA EXTRA</span>
             <small>Continue na mesma arena sem perder a série</small>
           </button>
-          <button id="btn-res-hint" class="ghost-btn hidden" type="button">💡 Tentar com Dica de Ângulo</button>
+          <button id="btn-res-hint" class="ghost-btn btn-inline hidden" type="button"><span data-ico="hint"></span>Tentar com Zona de Dica</button>
           <div class="share-row">
-            <button id="btn-res-story" class="ghost-btn" type="button">📸 Card Stories</button>
-            <button id="btn-res-copy" class="ghost-btn hidden" type="button">📋 Copiar Resultado</button>
+            <button id="btn-res-story" class="ghost-btn btn-inline" type="button"><span data-ico="camera"></span>Card Stories</button>
+            <button id="btn-res-copy" class="ghost-btn btn-inline hidden" type="button"><span data-ico="copy"></span>Copiar Resultado</button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Modal de Temas, Skins de Orbes & Acessibilidade (Fotofobia + Daltônico) -->
+    <!-- Modal de Temas, Skins de Orbes & Acessibilidade -->
     <div id="modal-themes" class="modal-backdrop hidden">
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="themes-title">
         <div class="modal-header-inline">
@@ -221,13 +221,13 @@
           <button id="btn-close-help" class="icon-btn" type="button" aria-label="Fechar">✕</button>
         </div>
         <div class="legend-grid">
-          <div class="legend-item"><span>◆</span><div><strong>Cristais (1, 2 ou 3)</strong><small>Alvos da arena. Dourado exige 2 toques, roxo exige 3.</small></div></div>
-          <div class="legend-item"><span>×3</span><div><strong>Portais Multiplicadores</strong><small>Dividem cada orbe em 2 ou 3 clones em leque.</small></div></div>
-          <div class="legend-item"><span>✺</span><div><strong>Bombas de Choque</strong><small>Explodem em área e detonam bombas vizinhas em dominó.</small></div></div>
-          <div class="legend-item"><span>⚡</span><div><strong>Cristal Relâmpago</strong><small>Dispara um raio elétrico cortando a fileira ou cruz inteira.</small></div></div>
-          <div class="legend-item"><span>◎</span><div><strong>Vórtice Gravitacional</strong><small>Curva a trajetória dos orbes ao redor de escudos.</small></div></div>
-          <div class="legend-item"><span>✕</span><div><strong>Anulador Vermelho</strong><small>Perigo! Destrói instantaneamente qualquer orbe que tocar.</small></div></div>
-          <div class="legend-item"><span>👑</span><div><strong>Núcleo Chefe</strong><small>Alvo blindado com barra circular de vida — explode em Supernova!</small></div></div>
+          <div class="legend-item"><span class="legend-badge" style="color:#00E5FF" data-ico="crystal" data-ico-size="20"></span><div><strong>Cristais (1, 2 ou 3)</strong><small>Alvos da arena. Dourado exige 2 toques, roxo exige 3.</small></div></div>
+          <div class="legend-item"><span class="legend-badge" style="color:#B967FF" data-ico="portal" data-ico-size="20"></span><div><strong>Portais Multiplicadores</strong><small>Dividem cada orbe em 2 ou 3 clones em leque.</small></div></div>
+          <div class="legend-item"><span class="legend-badge" style="color:#FF4D4D" data-ico="bomb" data-ico-size="20"></span><div><strong>Bombas de Choque</strong><small>Explodem em área e detonam bombas vizinhas em dominó.</small></div></div>
+          <div class="legend-item"><span class="legend-badge" style="color:#5CF2FF" data-ico="bolt" data-ico-size="20"></span><div><strong>Cristal Relâmpago</strong><small>Dispara um raio elétrico cortando a fileira ou cruz inteira.</small></div></div>
+          <div class="legend-item"><span class="legend-badge" style="color:#7C5CFF" data-ico="vortex" data-ico-size="20"></span><div><strong>Vórtice Gravitacional</strong><small>Curva a trajetória dos orbes ao redor de escudos.</small></div></div>
+          <div class="legend-item"><span class="legend-badge" style="color:#FF1744" data-ico="hazard" data-ico-size="20"></span><div><strong>Anulador Vermelho</strong><small>Perigo! Destrói instantaneamente qualquer orbe que tocar.</small></div></div>
+          <div class="legend-item"><span class="legend-badge" style="color:#FF2E93" data-ico="crown" data-ico-size="20"></span><div><strong>Núcleo Chefe</strong><small>Alvo blindado com barra circular de vida — explode em Supernova!</small></div></div>
         </div>
       </div>
     </div>
@@ -236,13 +236,13 @@
     <div id="modal-seed" class="modal-backdrop hidden">
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="seed-title">
         <div class="modal-header-inline">
-          <h3 id="seed-title">🎲 Desafio por Seed</h3>
+          <h3 id="seed-title" class="btn-title-row"><span data-ico="procedural"></span>Desafio por Seed</h3>
           <button id="btn-close-seed" class="icon-btn" type="button" aria-label="Fechar">✕</button>
         </div>
         <p class="modal-note">Compartilhe esta Seed para um amigo jogar exatamente o mesmo mapa procedural, ou digite uma Seed recebida:</p>
         <div class="seed-box">
           <span id="seed-current-display" class="seed-code-big">#0000</span>
-          <button id="btn-copy-seed" class="ghost-btn" type="button">📋 Copiar Link</button>
+          <button id="btn-copy-seed" class="ghost-btn btn-inline" type="button"><span data-ico="copy"></span>Copiar Link</button>
         </div>
         <div class="seed-input-row">
           <input id="input-seed" class="seed-input" type="text" maxlength="6" placeholder="Ex: EB4E" autocomplete="off" />
@@ -256,6 +256,7 @@
   </div>
 
   <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/physics.js"></script>
   <script src="js/levels.js"></script>

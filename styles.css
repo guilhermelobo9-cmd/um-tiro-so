@@ -777,6 +777,123 @@ html, body {
   text-overflow: ellipsis;
 }
 
+.ui-ico {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.btn-title-row, .btn-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.tool-chip {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  border: 1.5px solid var(--arena-border);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+
+.hearts-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.ico-heart-full {
+  color: #FF4D6D;
+}
+
+.ico-heart-empty {
+  color: var(--muted);
+  opacity: 0.45;
+}
+
+.diff-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  background: rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+}
+
+.ico-star-dim {
+  opacity: 0.32;
+}
+
+.daily-pip {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  transform: rotate(45deg);
+  margin: 0 5px;
+}
+
+.daily-pip.clear { background: #39FF88; }
+.daily-pip.near { background: #FFB800; }
+.daily-pip.miss { background: #FF4D4D; }
+
+.rank-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 229, 255, 0.12);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.skin-preview-box {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.theme-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tag-chip {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--accent);
+  margin-left: 5px;
+}
+
 .hidden {
   display: none !important;
 }

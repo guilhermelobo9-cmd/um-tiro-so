@@ -1,4 +1,4 @@
-const CACHE_NAME = 'um-tiro-so-v11';
+const CACHE_NAME = 'um-tiro-so-v12';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   './manifest.webmanifest',
   './assets/icon.svg',
   './js/config.js',
+  './js/icons.js',
   './js/audio.js',
   './js/physics.js',
   './js/levels.js',

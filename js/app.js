@@ -176,13 +176,21 @@
     if (el.metaTheme) el.metaTheme.setAttribute('content', pal.metaColor);
 
     el.btnPhotophobia.classList.toggle('active-toggle', save.themeId === 'fotofobia');
-    el.btnSound.textContent = save.muted ? '🔇' : '🔊';
-    el.btnToggleCb.textContent = `👁 Daltônico: ${save.colorblind ? 'ON' : 'OFF'}`;
+    el.btnSound.innerHTML = UTS.icon(save.muted ? 'soundOff' : 'soundOn', 17);
+    el.btnToggleCb.innerHTML = `${UTS.icon('eye', 15)}Daltônico: ${save.colorblind ? 'ON' : 'OFF'}`;
+  }
+
+  function hydrateStaticIcons() {
+    document.querySelectorAll('[data-ico]').forEach((node) => {
+      const key = node.getAttribute('data-ico');
+      const sz = Number(node.getAttribute('data-ico-size')) || 14;
+      node.innerHTML = UTS.icon(key, sz);
+    });
   }
 
   function refreshHomeStats() {
     const rank = UTS.getRank(Math.max(save.bestScore, save.bestMegaScore || 0));
-    el.homeRankBadge.textContent = rank.badge;
+    el.homeRankBadge.innerHTML = UTS.icon(rank.iconKey || 'crystal', 20);
     el.homeRankTitle.textContent = rank.title;
     el.homeBestStats.textContent = `Recorde: ${Math.max(save.bestScore, save.bestMegaScore || 0)} pts • Combo Máx: ×${save.bestCombo}`;
 
@@ -210,15 +218,15 @@
     if (session.mode === 'campaign') {
       el.modePill.textContent = `CAMPANHA • ARENA ${session.stageNum}`;
       el.livesLbl.textContent = 'VIDAS';
-      el.lives.textContent = '♥'.repeat(Math.max(0, session.lives)) + '♡'.repeat(Math.max(0, UTS.MAX_LIVES - session.lives));
+      el.lives.innerHTML = UTS.renderHearts(session.lives, UTS.MAX_LIVES);
     } else if (session.mode === 'procedural') {
-      el.modePill.textContent = `🎲 PROCEDURAL • MAPA ${session.stageNum}`;
+      el.modePill.textContent = `PROCEDURAL • MAPA ${session.stageNum}`;
       el.livesLbl.textContent = 'VIDAS';
-      el.lives.textContent = '♥'.repeat(Math.max(0, session.lives)) + '♡'.repeat(Math.max(0, UTS.MAX_LIVES - session.lives));
+      el.lives.innerHTML = UTS.renderHearts(session.lives, UTS.MAX_LIVES);
     } else if (session.mode === 'demolition') {
-      el.modePill.textContent = `💥 DEMOLIÇÃO TOTAL • ONDA ${session.stageNum}`;
+      el.modePill.textContent = `DEMOLIÇÃO • ONDA ${session.stageNum}`;
       el.livesLbl.textContent = 'VIDAS';
-      el.lives.textContent = '♥'.repeat(Math.max(0, session.lives)) + '♡'.repeat(Math.max(0, UTS.MAX_LIVES - session.lives));
+      el.lives.innerHTML = UTS.renderHearts(session.lives, UTS.MAX_LIVES);
     } else if (session.mode === 'daily') {
       el.modePill.textContent = `DESAFIO DIÁRIO #${session.dailyPack.info.edition}`;
       el.livesLbl.textContent = 'RODADA';
@@ -226,7 +234,7 @@
     } else {
       el.modePill.textContent = 'LABORATÓRIO ASMR';
       el.livesLbl.textContent = 'MODO';
-      el.lives.textContent = '∞ LIVRE';
+      el.lives.textContent = 'LIVRE';
     }
 
     el.stageTitle.textContent = session.level.title;
@@ -235,7 +243,7 @@
       if (t && session.mode !== 'sandbox') {
         el.diffPill.classList.remove('hidden');
         const multTag = t.scoreMult > 1 ? ` ×${t.scoreMult}` : '';
-        el.diffPill.textContent = `${t.stars} ${t.label}${multTag}`;
+        el.diffPill.innerHTML = `${UTS.renderTierStars(t.tier)}<span>${t.label}${multTag}</span>`;
         el.diffPill.style.color = t.color;
       } else {
         el.diffPill.classList.add('hidden');
@@ -251,7 +259,7 @@
     if (el.btnSeed) {
       if (session.mode === 'procedural' && session.level.seedCode) {
         el.btnSeed.classList.remove('hidden');
-        el.btnSeed.textContent = `🎲 #${session.level.seedCode}`;
+        el.btnSeed.innerHTML = `${UTS.icon('procedural', 12)} #${session.level.seedCode}`;
       } else {
         el.btnSeed.classList.add('hidden');
       }
@@ -275,11 +283,11 @@
     }
 
     if (el.btnHint) {
-      el.btnHint.textContent = session.mode === 'sandbox'
-        ? '💡 Livre'
+      el.btnHint.innerHTML = session.mode === 'sandbox'
+        ? `${UTS.icon('hint', 14)} Livre`
         : session.showHint
-          ? '💡 Zona Ativa'
-          : `💡 Dica (${session.hintsLeft})`;
+          ? `${UTS.icon('hint', 14)} Ativa`
+          : `${UTS.icon('hint', 14)} Dica (${session.hintsLeft})`;
     }
   }
 
@@ -509,7 +517,7 @@
         const lCol = pal.lightning || pal.accent;
         renderer.spawnLightningBeam(ev.x, ev.y, ev.dir, lCol, pal.photophobia);
         renderer.spawnBurst(ev.x, ev.y, lCol, 14, 190, pal.photophobia);
-        renderer.spawnFloatText(ev.x, ev.y - 14, ev.dir === 'x' ? '⚡ CRUZ ELÉTRICA!' : '⚡ RAIO!', lCol, true);
+        renderer.spawnFloatText(ev.x, ev.y - 14, ev.dir === 'x' ? 'CRUZ ELÉTRICA!' : 'RAIO!', lCol, true);
         UTS.audio.playLightning();
         if (!pal.photophobia) {
           session.hitStopTimer = 0.018;
@@ -522,7 +530,7 @@
         const bCol = pal.boss || pal.accent2;
         renderer.spawnShockwave(ev.x, ev.y, ev.blastR || 112, bCol, pal.photophobia);
         renderer.spawnBurst(ev.x, ev.y, bCol, 28, 240, pal.photophobia);
-        renderer.spawnFloatText(ev.x, ev.y - 18, '👑 CHEFE DESTRUÍDO!', pal.accent, true);
+        renderer.spawnFloatText(ev.x, ev.y - 18, 'CHEFE DESTRUÍDO!', pal.accent, true);
         UTS.audio.playBossBreak();
         save.bossesDefeated = (save.bossesDefeated || 0) + 1;
         persistSave(save);
@@ -623,7 +631,7 @@
         persistSave(save);
 
         el.resKicker.textContent = isProc
-          ? `🎲 MAPA #${session.stageNum} (${session.level.seedCode || ''}) LIMPO!`
+          ? `MAPA #${session.stageNum} (${session.level.seedCode || ''}) LIMPO!`
           : `ARENA ${session.stageNum} CONCLUÍDA!`;
         el.resTitle.textContent = '100%';
         el.resDesc.textContent = `Limpeza total em 1 tiro! Combo máximo ×${sim.combo}.`;
@@ -673,7 +681,7 @@
           el.resKicker.textContent = 'FIM DAS VIDAS';
           el.resTitle.textContent = `${pct}%`;
           el.resDesc.textContent = `Pontuação final: ${session.score} pts no ${isProc ? 'Mapa Procedural' : 'Arena'} ${session.stageNum}.${nearNote}`;
-          el.btnResNext.textContent = isProc ? 'NOVA SEED PROCEDURAL 🎲' : 'RECOMEÇAR CAMPANHA';
+          el.btnResNext.textContent = isProc ? 'NOVA SEED PROCEDURAL' : 'RECOMEÇAR CAMPANHA';
           el.btnResNext.onclick = () => (isProc ? startProcedural() : startCampaign());
 
           if (!session.reviveUsedThisStage) {
@@ -695,7 +703,7 @@
       const rank = UTS.getRank(Math.max(save.bestScore, session.score));
       session.lastStoryPayload = {
         modeLabel: isProc
-          ? `🎲 PROCEDURAL • MAPA #${session.stageNum} (${session.level.seedCode || ''})`
+          ? `PROCEDURAL • MAPA #${session.stageNum} (${session.level.seedCode || ''})`
           : `CAMPANHA • ARENA ${session.stageNum}`,
         headlineValue: `${pct}%`,
         headlineSub: cleared ? 'LIMPEZA EM 1 TIRO!' : sim.remainingCrystals === 1 ? 'SOBROU SÓ 1 CRISTAL!' : 'REAÇÃO EM CADEIA',
@@ -720,7 +728,7 @@
 
         el.resPoints.textContent = `+${megaPoints}`;
         el.resKicker.textContent = cleared
-          ? `💥 DEVASTAÇÃO PERFEITA 100%! (+500 BÔNUS)`
+          ? `DEVASTAÇÃO PERFEITA 100%! (+500 BÔNUS)`
           : `ONDA ${session.stageNum} CONCLUÍDA! (${hitCount}/${total})`;
         el.resTitle.textContent = `${pct}%`;
         el.resDesc.textContent = cleared
@@ -793,7 +801,7 @@
 
       const rank = UTS.getRank(Math.max(save.bestScore, session.score));
       session.lastStoryPayload = {
-        modeLabel: `💥 DEMOLIÇÃO TOTAL • ONDA ${session.stageNum}`,
+        modeLabel: `DEMOLIÇÃO TOTAL • ONDA ${session.stageNum}`,
         headlineValue: `${hitCount}/${total}`,
         headlineSub: cleared ? '100% DEVASTAÇÃO EM 1 TIRO!' : `${pct}% PULVERIZADO!`,
         score: session.score,
@@ -805,8 +813,9 @@
       session.score += roundPoints;
       session.dailyResults.push({ cleared, pct, combo: sim.combo });
 
-      const emojiRow = session.dailyResults.map((r) => (r.cleared ? '💎' : r.pct >= 85 ? '🔥' : '💥')).join(' ');
-      el.dailyStrip.textContent = emojiRow;
+      el.dailyStrip.innerHTML = session.dailyResults
+        .map((r) => `<span class="daily-pip ${r.cleared ? 'clear' : r.pct >= 85 ? 'near' : 'miss'}"></span>`)
+        .join('');
       el.dailyStrip.classList.remove('hidden');
 
       const isLast = session.dailyIndex >= UTS.DAILY_ROUNDS - 1;
@@ -888,11 +897,14 @@
         btn.type = 'button';
         btn.className = `theme-option ${curSkin === sk.id ? 'selected' : ''} ${unlocked ? '' : 'locked'}`;
         btn.innerHTML = `
-          <div>
-            <div style="font-weight:800;font-size:13px">${sk.icon} ${sk.name} ${!unlocked ? '🔒' : ''}</div>
-            <div style="font-size:11px;opacity:0.78">${unlocked ? sk.tagline : sk.unlockReq.label}</div>
+          <div class="theme-row-left">
+            <span class="skin-preview-box">${UTS.icon(sk.iconKey || 'skinClassic', 18)}</span>
+            <div>
+              <div style="font-weight:800;font-size:13px">${sk.name}</div>
+              <div style="font-size:11px;opacity:0.78">${unlocked ? sk.tagline : sk.unlockReq.label}</div>
+            </div>
           </div>
-          <span style="font-size:12px;font-weight:800;color:var(--accent)">${curSkin === sk.id ? 'ATIVO' : unlocked ? 'USAR' : '🔒'}</span>
+          <span style="font-size:11px;font-weight:800;color:var(--accent);display:inline-flex;align-items:center">${curSkin === sk.id ? 'ATIVO' : unlocked ? 'USAR' : UTS.icon('lock', 14)}</span>
         `;
         btn.onclick = () => {
           if (!unlocked) {
@@ -914,9 +926,10 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `theme-option ${save.themeId === th.id ? 'selected' : ''} ${unlocked ? '' : 'locked'}`;
+      const badge = th.photophobia ? '<span class="tag-chip">CONFORTO</span>' : !unlocked ? `<span class="tag-chip">${UTS.icon('lock', 11)}</span>` : '';
       btn.innerHTML = `
         <div>
-          <div style="font-weight:800;font-size:13.5px">${th.name} ${th.photophobia ? '🌙' : ''} ${!unlocked ? '🔒' : ''}</div>
+          <div style="font-weight:800;font-size:13.5px;display:flex;align-items:center">${th.name}${badge}</div>
           <div style="font-size:11.5px;opacity:0.78">${unlocked ? th.tagline : th.unlockLabel}</div>
         </div>
         <div class="theme-swatches">
@@ -1339,6 +1352,7 @@
   }
 
   // Inicialização (suporta link direto com ?seed=XXXX para desafiar amigos!)
+  hydrateStaticIcons();
   applyThemeCSS();
   const urlSeedRaw = new URLSearchParams(window.location.search).get('seed');
   if (urlSeedRaw && /^[0-9a-fA-F]{1,6}$/.test(urlSeedRaw)) {

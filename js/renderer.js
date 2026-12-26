@@ -28,6 +28,29 @@
     ctx.closePath();
   }
 
+  function drawVectorBolt(ctx, x, y, s) {
+    ctx.beginPath();
+    ctx.moveTo(x + s * 0.16, y - s);
+    ctx.lineTo(x - s * 0.65, y + s * 0.12);
+    ctx.lineTo(x - s * 0.04, y + s * 0.12);
+    ctx.lineTo(x - s * 0.18, y + s);
+    ctx.lineTo(x + s * 0.65, y - s * 0.14);
+    ctx.lineTo(x + s * 0.04, y - s * 0.14);
+    ctx.closePath();
+  }
+
+  function drawVectorCrown(ctx, x, y, w, h) {
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.5, y + h * 0.45);
+    ctx.lineTo(x - w * 0.42, y - h * 0.35);
+    ctx.lineTo(x - w * 0.16, y + h * 0.06);
+    ctx.lineTo(x, y - h * 0.52);
+    ctx.lineTo(x + w * 0.16, y + h * 0.06);
+    ctx.lineTo(x + w * 0.42, y - h * 0.35);
+    ctx.lineTo(x + w * 0.5, y + h * 0.45);
+    ctx.closePath();
+  }
+
   class ArenaRenderer {
     constructor(canvas) {
       this.canvas = canvas;
@@ -557,11 +580,10 @@
           ctx.fill();
           ctx.stroke();
 
+          // Raio vetorial poligonal próprio (zero emoji!)
           ctx.fillStyle = col;
-          ctx.font = '900 13px system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('⚡', e.x, e.y + 0.5);
+          drawVectorBolt(ctx, e.x, e.y, e.r * 0.56);
+          ctx.fill();
           ctx.restore();
         } else if (e.type === 'boss' && e.alive !== false) {
           const col = pal.boss || pal.accent2;
@@ -599,13 +621,15 @@
           ctx.stroke();
 
           ctx.fillStyle = pal.ink;
-          ctx.font = '900 14px system-ui, -apple-system, sans-serif';
+          ctx.font = '900 13.5px system-ui, -apple-system, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(String(e.hp), e.x, e.y + 4);
+          ctx.fillText(String(e.hp), e.x, e.y + 5.5);
 
-          ctx.font = '10px system-ui, sans-serif';
-          ctx.fillText('👑', e.x, e.y - 9);
+          // Coroa geométrica vetorial própria (zero emoji!)
+          ctx.fillStyle = pal.accent;
+          drawVectorCrown(ctx, e.x, e.y - 7.5, 13, 8.5);
+          ctx.fill();
           ctx.restore();
         } else if (e.type === 'bomb' && e.alive !== false) {
           ctx.save();
