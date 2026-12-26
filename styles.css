@@ -454,6 +454,12 @@ html, body {
   transform: scale(0.97);
 }
 
+.fire-btn.skip-mode {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1.5px solid var(--accent2);
+}
+
 /* Modais */
 .modal-backdrop {
   position: fixed;
@@ -609,8 +615,49 @@ html, body {
 
 .settings-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.settings-row .ghost-btn {
+  padding: 9px 6px;
+  font-size: 11.5px;
+}
+
+.stages-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+}
+
+.stage-tile {
+  aspect-ratio: 1;
+  border-radius: 12px;
+  border: 1.5px solid var(--arena-border);
+  background: var(--panel);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.stage-tile.unlocked {
+  border-color: var(--accent);
+}
+
+.stage-tile.boss-tile {
+  border-color: var(--accent2);
+  color: var(--accent2);
+}
+
+.stage-tile.locked {
+  opacity: 0.38;
+  cursor: default;
 }
 
 .share-row {

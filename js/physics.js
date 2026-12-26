@@ -543,6 +543,27 @@
                 this.events.push({ kind: 'prism_split', x: e.x, y: e.y, chargesLeft: e.charges });
               }
             }
+          } else if (e.type === 'teleport') {
+            const cdKey = `tp_${e.pairId}`;
+            if (orb.cooldowns[cdKey]) continue;
+            const dx = orb.x - e.x;
+            const dy = orb.y - e.y;
+            if (dx * dx + dy * dy <= (orb.r + e.r) ** 2) {
+              const partner = this.entities.find((o) => o.type === 'teleport' && o.pairId === e.pairId && o.id !== e.id);
+              if (partner) {
+                orb.cooldowns[cdKey] = 0.28;
+                const sp = Math.hypot(orb.vx, orb.vy) || ORB_SPEED;
+                const nx = orb.vx / sp;
+                const ny = orb.vy / sp;
+                const offset = partner.r + orb.r + 2;
+                orb.x = clamp(partner.x + nx * offset, orb.r + 1, W - orb.r - 1);
+                orb.y = clamp(partner.y + ny * offset, orb.r + 1, H - orb.r - 1);
+                if (orb.trail) orb.trail = [{ x: orb.x, y: orb.y }];
+                if (!this.headless) {
+                  this.events.push({ kind: 'teleport', fromX: e.x, fromY: e.y, toX: partner.x, toY: partner.y });
+                }
+              }
+            }
           } else if (e.type === 'boost') {
             if (!e.alive) continue;
             const dx = orb.x - e.x;
@@ -718,7 +739,7 @@
               bounced = true;
             }
           }
-        } else if (e.type === 'crystal' || e.type === 'boss' || e.type === 'bomb' || e.type === 'lightning' || e.type === 'portal' || e.type === 'prism' || e.type === 'hazard') {
+        } else if (e.type === 'crystal' || e.type === 'boss' || e.type === 'bomb' || e.type === 'lightning' || e.type === 'portal' || e.type === 'prism' || e.type === 'teleport' || e.type === 'hazard') {
           const dx = x - e.x;
           const dy = y - e.y;
           if (dx * dx + dy * dy <= (orbR + e.r) ** 2) {

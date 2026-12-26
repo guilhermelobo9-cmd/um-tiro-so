@@ -67,6 +67,7 @@
       this.shakeTime = 0;
       this.shakeMag = 0;
       this.recoil = 0;
+      this.comboPulse = 0;
       this.clock = 0;
       this.slowMoAlpha = 0;
       this.camZoom = 1;
@@ -106,6 +107,7 @@
       this.floatTexts = [];
       this.shakeTime = 0;
       this.slowMoAlpha = 0;
+      this.comboPulse = 0;
       this.camZoom = 1;
       this.camFocusX = UTS.ARENA_W * 0.5;
       this.camFocusY = UTS.ARENA_H * 0.5;
@@ -113,6 +115,10 @@
 
     triggerRecoil(amount = 1) {
       this.recoil = Math.min(1.2, Math.max(this.recoil, amount));
+    }
+
+    triggerComboPulse() {
+      this.comboPulse = 1.0;
     }
 
     spawnConfetti(pal) {
@@ -209,6 +215,9 @@
       if (this.recoil > 0) {
         this.recoil = Math.max(0, this.recoil - dt * 7.5);
       }
+      if (this.comboPulse > 0) {
+        this.comboPulse = Math.max(0, this.comboPulse - dt * 4.5);
+      }
 
       for (let i = this.particles.length - 1; i >= 0; i--) {
         const p = this.particles[i];
@@ -303,6 +312,22 @@
         }
       }
 
+      // Placar de Combo gigante translúcido no fundo (ótimo p/ clipes REC; desativado em Fotofobia)
+      if (state.shotFired && (state.combo || 0) >= 8 && !pal.photophobia) {
+        ctx.save();
+        const scalePop = 1 + this.comboPulse * 0.12;
+        const alpha = Math.min(0.14, 0.055 + (state.combo - 8) * 0.0022 + this.comboPulse * 0.04);
+        ctx.translate(UTS.ARENA_W * 0.5, UTS.ARENA_H * 0.48);
+        ctx.scale(scalePop, scalePop);
+        ctx.fillStyle = state.combo >= 30 ? pal.accent2 : pal.accent;
+        ctx.globalAlpha = alpha;
+        ctx.font = '900 108px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`×${state.combo}`, 0, 0);
+        ctx.restore();
+      }
+
       // Se houver Dica de Ângulo ativa, desenha apenas um leque aproximado (±8°) — sem entregar o grau exato!
       if (state.showHint && typeof state.solutionAngle === 'number' && !state.shotFired) {
         ctx.save();
@@ -340,6 +365,11 @@
         ctx.arc(tgt.x, tgt.y, ringR, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
+      }
+
+      // Trilha fantasma sutil do tiro anterior (para ajuste fino de ±0.6°)
+      if (!state.shotFired && state.ghostAimPoints && state.ghostAimPoints.length > 1) {
+        this.drawGhostAim(ctx, state.ghostAimPoints, pal);
       }
 
       // Linha de mira laser pontilhada (quando preparando o tiro)
@@ -434,9 +464,23 @@
     }
 
     drawEntities(ctx, entities, pal, colorblind) {
-      // 1º passe: raios de ação sutis (bombas e vórtices) para leitura estratégica clara
+      // 1º passe: raios de ação sutis (bombas, vórtices e linhas de teleporte) para leitura estratégica clara
       for (const e of entities) {
-        if (e.type === 'bomb' && e.alive !== false) {
+        if (e.type === 'teleport' && e.slot === 'A') {
+          const partner = entities.find((o) => o.type === 'teleport' && o.pairId === e.pairId && o.id !== e.id);
+          if (partner) {
+            ctx.save();
+            ctx.strokeStyle = pal.teleportA || pal.accent;
+            ctx.globalAlpha = pal.photophobia ? 0.12 : 0.18;
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([4, 6]);
+            ctx.beginPath();
+            ctx.moveTo(e.x, e.y);
+            ctx.lineTo(partner.x, partner.y);
+            ctx.stroke();
+            ctx.restore();
+          }
+        } else if (e.type === 'bomb' && e.alive !== false) {
           ctx.save();
           ctx.strokeStyle = pal.bomb;
           ctx.globalAlpha = pal.photophobia ? 0.16 : 0.22;
@@ -585,6 +629,37 @@
               ctx.fill();
             }
           }
+          ctx.restore();
+        } else if (e.type === 'teleport') {
+          const isA = e.slot === 'A';
+          const col = isA ? (pal.teleportA || '#38BDF8') : (pal.teleportB || '#FF9F1C');
+          const rot = this.clock * (isA ? 2.2 : -2.2);
+          ctx.save();
+          ctx.fillStyle = col;
+          ctx.globalAlpha = 0.14;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.globalAlpha = 0.95;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.r, rot, rot + Math.PI * 1.45);
+          ctx.stroke();
+
+          ctx.lineWidth = 1.6;
+          ctx.globalAlpha = 0.7;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.r * 0.62, -rot, -rot + Math.PI * 1.35);
+          ctx.stroke();
+
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = pal.ink;
+          ctx.font = '900 10.5px system-ui, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(isA ? 'A' : 'B', e.x, e.y + 0.5);
           ctx.restore();
         } else if (e.type === 'boost' && e.alive !== false) {
           ctx.save();
@@ -801,6 +876,29 @@
           ctx.restore();
         }
       }
+    }
+
+    drawGhostAim(ctx, pts, pal) {
+      ctx.save();
+      ctx.strokeStyle = pal.muted;
+      ctx.globalAlpha = 0.25;
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([3, 5]);
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(pts[i].x, pts[i].y);
+      }
+      ctx.stroke();
+
+      const last = pts[pts.length - 1];
+      if (last) {
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(last.x, last.y, 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     drawAimLaser(ctx, pts, pal, cancelling) {

@@ -92,8 +92,13 @@
     btnPlayProcedural: document.getElementById('btn-play-procedural'),
     btnPlayDaily: document.getElementById('btn-play-daily'),
     btnPlaySandbox: document.getElementById('btn-play-sandbox'),
+    btnOpenStages: document.getElementById('btn-open-stages'),
     btnOpenThemes: document.getElementById('btn-open-themes'),
     btnToggleCb: document.getElementById('btn-toggle-cb'),
+    modalStages: document.getElementById('modal-stages'),
+    btnCloseStages: document.getElementById('btn-close-stages'),
+    stagesSummary: document.getElementById('stages-summary'),
+    stagesGrid: document.getElementById('stages-grid'),
 
     modalResult: document.getElementById('modal-result'),
     resKicker: document.getElementById('res-kicker'),
@@ -159,6 +164,7 @@
     isSandboxPainting: false,
     aimCancelling: false,
     turbo: false,
+    canSkipShot: false,
     hitStopTimer: 0,
     slowMoCuePlayed: false,
     roundResolved: false,
@@ -199,7 +205,7 @@
 
     el.btnPhotophobia.classList.toggle('active-toggle', save.themeId === 'fotofobia');
     el.btnSound.innerHTML = UTS.icon(save.muted ? 'soundOff' : 'soundOn', 17);
-    el.btnToggleCb.innerHTML = `${UTS.icon('eye', 15)}Daltônico: ${save.colorblind ? 'ON' : 'OFF'}`;
+    el.btnToggleCb.innerHTML = `${UTS.icon('eye', 14)}Dalt.: ${save.colorblind ? 'ON' : 'OFF'}`;
   }
 
   function hydrateStaticIcons() {
@@ -279,7 +285,15 @@
     el.targets.textContent = `${clearedNow}/${session.sim.totalCrystals}`;
     el.combo.textContent = `×${session.sim.combo}`;
     el.score.textContent = String(session.score);
-    el.btnFire.disabled = session.sim.shotFired;
+    if (session.sim.shotFired && !session.sim.finished && session.canSkipShot) {
+      el.btnFire.disabled = false;
+      el.btnFire.classList.add('skip-mode');
+      el.btnFire.textContent = 'ENCERRAR TIRO';
+    } else {
+      el.btnFire.disabled = session.sim.shotFired;
+      el.btnFire.classList.remove('skip-mode');
+      el.btnFire.textContent = 'DISPARAR 1 TIRO';
+    }
 
     // Botão Seed no Modo Procedural
     if (el.btnSeed) {
@@ -322,6 +336,7 @@
     if (!isRetry) session.lastAimAngle = null;
     session.sim = new UTS.ArenaSimulation(level, false);
     session.turbo = false;
+    session.canSkipShot = false;
     session.hitStopTimer = 0;
     session.slowMoCuePlayed = false;
     session.roundResolved = false;
@@ -334,9 +349,9 @@
     updateHUD();
   }
 
-  function startCampaign() {
+  function startCampaign(startStage = 1) {
     session.mode = 'campaign';
-    session.stageNum = 1;
+    session.stageNum = Math.max(1, startStage || 1);
     session.lives = UTS.MAX_LIVES;
     session.score = 0;
     session.maxComboSession = 0;
@@ -345,8 +360,9 @@
     session.reviveUsedThisStage = false;
     el.sandboxToolbar.classList.add('hidden');
     el.modalHome.classList.add('hidden');
+    if (el.modalStages) el.modalStages.classList.add('hidden');
     el.modalResult.classList.add('hidden');
-    loadLevelIntoSession(UTS.Levels.getCampaignStage(1));
+    loadLevelIntoSession(UTS.Levels.getCampaignStage(session.stageNum));
   }
 
   // Carrega onda instantaneamente se já pré-gerada em segundo plano!
@@ -472,37 +488,49 @@
     return true;
   }
 
+  function abortActiveShot() {
+    if (!session.sim || !session.sim.shotFired || session.sim.finished) return;
+    for (const o of session.sim.orbs) o.alive = false;
+    session.sim.pendingLaunches.length = 0;
+    session.sim.pendingBombs.length = 0;
+    session.sim.pendingLightnings.length = 0;
+    session.sim.finished = true;
+    session.canSkipShot = false;
+    processSimulationEvents();
+  }
+
   function fireCurrentAim() {
-    if (!session.sim || session.sim.shotFired) return;
+    if (!session.sim) return;
+    if (session.sim.shotFired && !session.sim.finished && session.canSkipShot) {
+      abortActiveShot();
+      return;
+    }
+    if (session.sim.shotFired) return;
     if (session.sim.totalCrystals === 0 && session.mode === 'sandbox') {
       showToast('Adicione ao menos 1 cristal no Laboratório!');
       return;
     }
     session.lastAimAngle = session.aimAngle;
     session.lastShotAngle = session.aimAngle;
+    session.canSkipShot = false;
     session.sim.fire(session.aimAngle);
     renderer.triggerRecoil(1.0);
     UTS.audio.playLaunch();
     updateHUD();
 
-    // Mostra botão Turbo após 1.1s caso o jogador queira acelerar cascatas longas
     setTimeout(() => {
-      if (session.sim && !session.sim.shotFired) {
-      // Escudos móveis deslizam suavemente também durante a mira para exigir timing!
-      const tNow = performance.now() / 1000;
-      for (const e of session.sim.entities) {
-        if (e.type === 'bumper' && e.moveAmp) {
-          const off = Math.sin(tNow * (e.moveSpeed || 1.5) + (e.movePhase || 0)) * e.moveAmp;
-          e.x1 = e.baseX1 + off;
-          e.x2 = e.baseX2 + off;
-        }
+      if (session.sim && session.sim.shotFired && !session.sim.finished) {
+        session.canSkipShot = true;
+        updateHUD();
       }
-    }
+    }, 480);
 
-    if (session.sim && session.sim.shotFired && !session.sim.finished) {
+    // Mostra botão Turbo após 1.0s caso o jogador queira acelerar cascatas longas
+    setTimeout(() => {
+      if (session.sim && session.sim.shotFired && !session.sim.finished) {
         el.btnTurbo.classList.remove('hidden');
       }
-    }, 1100);
+    }, 1000);
   }
 
   function processSimulationEvents() {
@@ -515,6 +543,7 @@
         const col = ev.tier >= 3 ? pal.crystal3 : ev.tier === 2 ? pal.crystal2 : pal.crystal1;
         const isMega = session.level && session.level.isMega;
         renderer.spawnBurst(ev.x, ev.y, col, isMega ? 7 : 11, 155, pal.photophobia);
+        renderer.triggerComboPulse();
         UTS.audio.playCrystalHit(ev.combo - 1, true);
         if (isMega) {
           if (ev.combo === 15 || ev.combo === 35 || ev.combo === 60 || ev.combo === 90 || ev.combo === 120) {
@@ -539,6 +568,14 @@
         renderer.spawnFloatText(ev.x, ev.y - 16, 'PRISMA ±35°!', pCol, true);
         UTS.audio.playPrismSplit();
         unlockBadge('prism_master');
+      } else if (ev.kind === 'teleport') {
+        const colA = pal.teleportA || '#38BDF8';
+        const colB = pal.teleportB || '#FF9F1C';
+        renderer.spawnShockwave(ev.fromX, ev.fromY, 34, colA, true);
+        renderer.spawnShockwave(ev.toX, ev.toY, 38, colB, true);
+        renderer.spawnBurst(ev.toX, ev.toY, colB, 8, 130, pal.photophobia);
+        renderer.spawnFloatText(ev.toX, ev.toY - 14, 'WARP!', colB, false);
+        UTS.audio.playTeleport();
       } else if (ev.kind === 'bomb') {
         renderer.spawnShockwave(ev.x, ev.y, ev.blastR, pal.bomb, pal.photophobia);
         renderer.spawnBurst(ev.x, ev.y, pal.bomb, 18, 210, pal.photophobia);
@@ -965,6 +1002,32 @@
     }, 260);
   }
 
+  function renderStagesModal() {
+    if (!el.stagesGrid) return;
+    const unlockedMax = Math.max(1, save.bestStage || 1);
+    const totalShown = Math.max(10, Math.min(20, unlockedMax + 2));
+    el.stagesSummary.textContent = `Você desbloqueou até a Arena ${unlockedMax}. Toque para jogar direto:`;
+    el.stagesGrid.innerHTML = '';
+    for (let s = 1; s <= totalShown; s++) {
+      const unlocked = s <= unlockedMax;
+      const isBoss = s % 5 === 0;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `stage-tile ${unlocked ? 'unlocked' : 'locked'} ${isBoss && unlocked ? 'boss-tile' : ''}`;
+      btn.innerHTML = unlocked
+        ? `${isBoss ? UTS.icon('crown', 12) : ''}<span>${s}</span>`
+        : UTS.icon('lock', 13);
+      btn.onclick = () => {
+        if (!unlocked) {
+          showToast(`Vença a Arena ${s - 1} para desbloquear!`);
+          return;
+        }
+        startCampaign(s);
+      };
+      el.stagesGrid.appendChild(btn);
+    }
+  }
+
   function renderBadgesModal() {
     if (!el.badgesGrid) return;
     el.badgesSummary.textContent = `${save.badges.length} de ${UTS.BADGES.length} selos desbloqueados:`;
@@ -1119,6 +1182,17 @@
       ent = { id, type: 'lightning', x, y, r: 15, dir: 'x', alive: true };
     } else if (session.sandboxTool === 'prism') {
       ent = { id, type: 'prism', x, y, r: 17, charges: 3, maxCharges: 3 };
+    } else if (session.sandboxTool === 'teleport') {
+      const pid = `sbtp_${session.sandboxUid++}`;
+      const ax = Math.max(36, Math.min(UTS.ARENA_W - 96, x - 52));
+      const bx = Math.max(96, Math.min(UTS.ARENA_W - 36, x + 52));
+      const tpA = { id: `${pid}_a`, type: 'teleport', pairId: pid, slot: 'A', x: ax, y, r: 16 };
+      const tpB = { id: `${pid}_b`, type: 'teleport', pairId: pid, slot: 'B', x: bx, y, r: 16 };
+      session.sim.entities.push(tpA, tpB);
+      session.sandboxBlueprint.push(Object.assign({}, tpA), Object.assign({}, tpB));
+      UTS.audio.playTeleport();
+      updateHUD();
+      return;
     } else if (session.sandboxTool === 'boss') {
       ent = { id, type: 'boss', x, y, r: 24, hp: 8, maxHp: 8, alive: true };
     } else if (session.sandboxTool === 'portal') {
@@ -1321,6 +1395,14 @@
   };
   el.btnCloseThemes.onclick = () => el.modalThemes.classList.add('hidden');
 
+  if (el.btnOpenStages && el.modalStages) {
+    el.btnOpenStages.onclick = () => {
+      renderStagesModal();
+      el.modalStages.classList.remove('hidden');
+    };
+    el.btnCloseStages.onclick = () => el.modalStages.classList.add('hidden');
+  }
+
   if (el.btnOpenBadges && el.modalBadges) {
     el.btnOpenBadges.onclick = () => {
       renderBadgesModal();
@@ -1380,6 +1462,10 @@
     } else if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       fireCurrentAim();
+    } else if (e.key === 'r' || e.key === 'R') {
+      if (session.sim && session.sim.shotFired && !session.sim.finished) {
+        abortActiveShot();
+      }
     }
   });
 
@@ -1415,7 +1501,7 @@
           session.slowMoCuePlayed = true;
           UTS.audio.playSlowMoCue();
         }
-        const timeScale = session.turbo ? 2.5 : slowMoInfo ? 0.32 : 1.0;
+        const timeScale = session.turbo ? 3.5 : slowMoInfo ? 0.32 : 1.0;
         session.sim.stepFrame(rawDt * timeScale);
         processSimulationEvents();
       }
@@ -1426,14 +1512,15 @@
     const curOrbR = session.level && session.level.orbRadius ? session.level.orbRadius : 7.5;
     const curSalvo = session.level && session.level.salvoCount ? session.level.salvoCount : 1;
 
+    const previewLen = session.level && session.level.previewLength ? session.level.previewLength : 210;
+    const previewBnc = session.level && typeof session.level.previewBounces === 'number' ? session.level.previewBounces : 1;
+
     const aimPoints = session.sim && !session.sim.shotFired
-      ? UTS.computeAimPreview(
-          session.sim.entities,
-          session.aimAngle,
-          session.level && session.level.previewLength ? session.level.previewLength : 210,
-          session.level && typeof session.level.previewBounces === 'number' ? session.level.previewBounces : 1,
-          curOrbR
-        )
+      ? UTS.computeAimPreview(session.sim.entities, session.aimAngle, previewLen, previewBnc, curOrbR)
+      : null;
+
+    const ghostAimPoints = session.sim && !session.sim.shotFired && typeof session.lastAimAngle === 'number'
+      ? UTS.computeAimPreview(session.sim.entities, session.lastAimAngle, previewLen, previewBnc, curOrbR)
       : null;
 
     const fuzzyHintAngle = session.level && typeof session.level.solutionAngle === 'number'
@@ -1449,6 +1536,7 @@
       entities: session.sim ? session.sim.entities : [],
       orbs: session.sim ? session.sim.orbs : [],
       shotFired: session.sim ? session.sim.shotFired : false,
+      combo: session.sim ? session.sim.combo : 0,
       orbRadius: curOrbR,
       salvoCount: curSalvo,
       orbSkin: save.orbSkin || 'classic',
@@ -1456,6 +1544,7 @@
       aimAngle: session.aimAngle,
       lastAimAngle: session.lastAimAngle,
       aimPoints,
+      ghostAimPoints,
       aimCancelling: session.aimCancelling,
       showHint: session.showHint,
       solutionAngle: fuzzyHintAngle,

@@ -42,6 +42,13 @@
   function prism(x, y, charges = 2, r = 17) {
     return { id: id('m'), type: 'prism', x, y, r, charges };
   }
+  function teleportPair(x1, y1, x2, y2, pairKey = 'tp1', r = 16) {
+    const pid = `${pairKey}_${_uid++}`;
+    return [
+      { id: id('t'), type: 'teleport', pairId: pid, slot: 'A', x: x1, y: y1, r },
+      { id: id('t'), type: 'teleport', pairId: pid, slot: 'B', x: x2, y: y2, r }
+    ];
+  }
   function boss(x, y, hp = 6, r = 25) {
     return { id: id('k'), type: 'boss', x, y, r, hp };
   }
@@ -454,12 +461,12 @@
         break;
 
       case 9:
-        title = 'Zigue-Zague Relâmpago';
-        subtitle = 'Passe entre os anuladores ✕ para acionar a escada explosiva';
+        title = 'Zigue-Zague Teleporte';
+        subtitle = 'Entre no Teleporte A para sair atrás do escudo pelo B!';
         entities = [
           bumper(112, 340, 248, 340, 8),
           hazard(180, 392, 13.5),
-          portal(70, 342, 3, 1),
+          ...teleportPair(70, 342, 290, 240, 'tp9', 16),
           portal(290, 342, 3, 1),
           bomb(92, 248, 96),
           bomb(154, 202, 96),
@@ -1156,7 +1163,11 @@
       entities.push(bumper(fx(120), sY, fx(236), sY - 22, 8, tier.allowMoving ? 36 : 0, 1.4));
       if (tier.allowHazards) addFree(hazard(180, 384, 13.5), 34);
       addFree(portal(fx(76 + Math.round(rng() * 20)), 352, 3, 1), 36);
-      addFree(portal(fx(272), 246, 2, 1), 36);
+      if (rng() > 0.45 && isSpotFree(entities, fx(280), 346, 34) && isSpotFree(entities, fx(272), 232, 34)) {
+        entities.push(...teleportPair(fx(280), 346, fx(272), 232, `tpp${mapNum}`, 16));
+      } else {
+        addFree(portal(fx(272), 246, 2, 1), 36);
+      }
 
       const chainPts = [[92, 238], [156, 192], [220, 146], [272, 108]];
       for (const [bx, by] of chainPts) {

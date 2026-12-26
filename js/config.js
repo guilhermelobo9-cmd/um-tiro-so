@@ -59,6 +59,8 @@
       hazard: '#FF1744',
       lightning: '#5CF2FF',
       prism: '#4DFFE3',
+      teleportA: '#38BDF8',
+      teleportB: '#FF9F1C',
       boss: '#FF2E93'
     },
     {
@@ -93,6 +95,8 @@
       hazard: '#B81D24',
       lightning: '#0B84D6',
       prism: '#0EA5A4',
+      teleportA: '#0284C7',
+      teleportB: '#D97706',
       boss: '#B5175B'
     },
     {
@@ -127,6 +131,8 @@
       hazard: '#A8423B',
       lightning: '#8FB5A3',
       prism: '#8BB8A8',
+      teleportA: '#6E9CB8',
+      teleportB: '#C98A4B',
       boss: '#C77A6B'
     },
     {
@@ -163,6 +169,8 @@
       hazard: '#FF2A54',
       lightning: '#FFD166',
       prism: '#4CC9F0',
+      teleportA: '#38BDF8',
+      teleportB: '#FF9E3D',
       boss: '#FF477E'
     }
   ];
@@ -177,6 +185,8 @@
     bomb: '#D55E00',     // Vermelhão (estrela)
     vortex: '#0072B2',   // Azul cobalto (espiral)
     prism: '#56B4E9',    // Azul céu (triângulo divisor)
+    teleportA: '#0072B2',
+    teleportB: '#E69F00',
     boost: '#F0E442'
   };
 
