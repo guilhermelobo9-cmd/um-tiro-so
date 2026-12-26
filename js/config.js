@@ -2,7 +2,7 @@
 (() => {
   const UTS = (window.UmTiroSo = window.UmTiroSo || {});
 
-  UTS.GAME_VERSION = '1.0.0';
+  UTS.GAME_VERSION = '2.0.0';
   UTS.ARENA_W = 360;
   UTS.ARENA_H = 560;
   UTS.LAUNCHER_X = 180;
@@ -56,7 +56,9 @@
       bumper: '#3B4D80',
       bumperEdge: '#7391E0',
       boost: '#FFE600',
-      hazard: '#FF1744'
+      hazard: '#FF1744',
+      lightning: '#5CF2FF',
+      boss: '#FF2E93'
     },
     {
       id: 'ceramic',
@@ -87,7 +89,9 @@
       bumper: '#D8CBB8',
       bumperEdge: '#7C6A56',
       boost: '#C79200',
-      hazard: '#B81D24'
+      hazard: '#B81D24',
+      lightning: '#0B84D6',
+      boss: '#B5175B'
     },
     {
       id: 'fotofobia',
@@ -118,7 +122,9 @@
       bumper: '#2B2722',
       bumperEdge: '#595045',
       boost: '#BFA054',
-      hazard: '#A8423B'
+      hazard: '#A8423B',
+      lightning: '#8FB5A3',
+      boss: '#C77A6B'
     },
     {
       id: 'sunset',
@@ -151,7 +157,9 @@
       bumper: '#3D1E47',
       bumperEdge: '#9E528E',
       boost: '#FFE066',
-      hazard: '#FF2A54'
+      hazard: '#FF2A54',
+      lightning: '#FFD166',
+      boss: '#FF477E'
     }
   ];
 
@@ -165,6 +173,53 @@
     bomb: '#D55E00',     // Vermelhão (estrela)
     vortex: '#0072B2',   // Azul cobalto (espiral)
     boost: '#F0E442'
+  };
+
+  UTS.ORB_SKINS = [
+    {
+      id: 'classic',
+      name: 'Prisma Puro',
+      tagline: 'Núcleo luminoso clássico com trilha suave',
+      icon: '⚪',
+      unlockReq: null
+    },
+    {
+      id: 'comet',
+      name: 'Cometa Estelar',
+      tagline: 'Estrela dourada com rastros de poeira cósmica',
+      icon: '☄️',
+      unlockReq: null
+    },
+    {
+      id: 'plasma',
+      name: 'Esfera Plasma',
+      tagline: 'Arcos elétricos giratórios de alta energia',
+      icon: '⚡',
+      unlockReq: { type: 'score', value: 500, label: 'Faça 500 pts para desbloquear' }
+    },
+    {
+      id: 'blade',
+      name: 'Lâmina Prisma',
+      tagline: 'Shuriken geométrica giratória cortando a arena',
+      icon: '✦',
+      unlockReq: { type: 'combo', value: 18, label: 'Faça Combo ×18 para desbloquear' }
+    },
+    {
+      id: 'supernova',
+      name: 'Coroa Supernova',
+      tagline: 'Halo prismático multicolorido dos mestres',
+      icon: '👑',
+      unlockReq: { type: 'boss', value: 1, label: 'Destrua 1 Núcleo Chefe para desbloquear' }
+    }
+  ];
+
+  UTS.isSkinUnlocked = function (skin, save) {
+    if (!skin || !skin.unlockReq) return true;
+    const req = skin.unlockReq;
+    if (req.type === 'score') return Math.max(save.bestScore || 0, save.bestMegaScore || 0) >= req.value;
+    if (req.type === 'combo') return (save.bestCombo || 0) >= req.value;
+    if (req.type === 'boss') return (save.bossesDefeated || 0) >= req.value;
+    return false;
   };
 
   UTS.RANKS = [

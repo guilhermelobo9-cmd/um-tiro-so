@@ -39,6 +39,7 @@
 
       this.particles = [];
       this.shockwaves = [];
+      this.beams = [];
       this.floatTexts = [];
       this.shakeTime = 0;
       this.shakeMag = 0;
@@ -74,9 +75,18 @@
     clearFX() {
       this.particles = [];
       this.shockwaves = [];
+      this.beams = [];
       this.floatTexts = [];
       this.shakeTime = 0;
       this.slowMoAlpha = 0;
+    }
+
+    spawnLightningBeam(x, y, dir, color, photophobia = false) {
+      this.beams.push({ x, y, dir: dir || 'h', color, life: 1, photophobia });
+      if (!photophobia) {
+        this.shakeTime = 0.14;
+        this.shakeMag = 3.8;
+      }
     }
 
     spawnBurst(x, y, color, count = 12, speed = 150, photophobia = false) {
@@ -155,6 +165,11 @@
         sw.life -= dt * 3.2;
         sw.r = sw.maxR * (1 - Math.pow(Math.max(0, sw.life), 2));
         if (sw.life <= 0) this.shockwaves.splice(i, 1);
+      }
+
+      for (let i = this.beams.length - 1; i >= 0; i--) {
+        this.beams[i].life -= dt * 3.8;
+        if (this.beams[i].life <= 0) this.beams.splice(i, 1);
       }
 
       for (let i = this.floatTexts.length - 1; i >= 0; i--) {
@@ -268,9 +283,14 @@
         ctx.restore();
       }
 
-      // Orbes ativos e trilhas
+      // Raios elétricos (⚡ Relâmpago) atravessando a arena!
+      for (const bm of this.beams) {
+        this.drawLightningBeam(ctx, bm);
+      }
+
+      // Orbes ativos e trilhas (com suporte às 5 Skins!)
       if (state.orbs) {
-        this.drawOrbs(ctx, state.orbs, pal);
+        this.drawOrbs(ctx, state.orbs, pal, state.orbSkin || 'classic');
       }
 
       // Estilhaços de cristal
@@ -316,12 +336,20 @@
 
       ctx.restore(); // Fim do clip da arena
 
-      // Borda da arena
+      // Borda da arena (pulsa com aura de Febre de Combo quando ativo, exceto em Fotofobia)
       ctx.beginPath();
       ctx.roundRect(0, 0, UTS.ARENA_W, UTS.ARENA_H, 18);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = pal.arenaBorder;
+      if (state.fever && !pal.photophobia) {
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = pal.accent;
+        ctx.shadowColor = pal.accent;
+        ctx.shadowBlur = 12 + Math.sin(this.clock * 10) * 4;
+      } else {
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = pal.arenaBorder;
+      }
       ctx.stroke();
+      ctx.shadowBlur = 0;
 
       ctx.restore();
     }
@@ -473,6 +501,80 @@
           ctx.lineTo(e.x - cr, e.y + cr);
           ctx.stroke();
           ctx.restore();
+        } else if (e.type === 'lightning' && e.alive !== false) {
+          const col = pal.lightning || pal.accent;
+          const dir = e.dir || 'h';
+          ctx.save();
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = pal.photophobia ? 0.14 : 0.22;
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([4, 6]);
+          if (dir === 'h' || dir === 'x') {
+            ctx.beginPath(); ctx.moveTo(8, e.y); ctx.lineTo(UTS.ARENA_W - 8, e.y); ctx.stroke();
+          }
+          if (dir === 'v' || dir === 'x') {
+            ctx.beginPath(); ctx.moveTo(e.x, 8); ctx.lineTo(e.x, UTS.ARENA_H - 8); ctx.stroke();
+          }
+          ctx.setLineDash([]);
+
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = pal.arenaBg;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.4;
+          drawRegularPolygon(ctx, e.x, e.y, e.r, 4, 0);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = col;
+          ctx.font = '900 13px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('⚡', e.x, e.y + 0.5);
+          ctx.restore();
+        } else if (e.type === 'boss' && e.alive !== false) {
+          const col = pal.boss || pal.accent2;
+          const maxHp = e.maxHp || e.hp || 8;
+          const frac = Math.max(0, Math.min(1, e.hp / maxHp));
+          ctx.save();
+
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = 0.45;
+          ctx.lineWidth = 2.5;
+          const rot = this.clock * 1.1;
+          for (let k = 0; k < 3; k++) {
+            const a0 = rot + (k * Math.PI * 2) / 3;
+            ctx.beginPath();
+            ctx.arc(e.x, e.y, e.r + 7, a0, a0 + 1.15);
+            ctx.stroke();
+          }
+
+          ctx.globalAlpha = pal.photophobia ? 0.85 : 0.94;
+          ctx.fillStyle = col;
+          drawRegularPolygon(ctx, e.x, e.y, e.r, 8, Math.PI / 8);
+          ctx.fill();
+
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = pal.arenaBg;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.r * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 3.5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.r * 0.72, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+          ctx.stroke();
+
+          ctx.fillStyle = pal.ink;
+          ctx.font = '900 14px system-ui, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(e.hp), e.x, e.y + 4);
+
+          ctx.font = '10px system-ui, sans-serif';
+          ctx.fillText('👑', e.x, e.y - 9);
+          ctx.restore();
         } else if (e.type === 'bomb' && e.alive !== false) {
           ctx.save();
           const pulse = 1 + Math.sin(this.clock * 6) * 0.05;
@@ -623,44 +725,124 @@
       ctx.restore();
     }
 
-    drawOrbs(ctx, orbs, pal) {
+    drawLightningBeam(ctx, bm) {
+      ctx.save();
+      const alpha = Math.max(0, bm.life);
+      const drawBolt = (x1, y1, x2, y2) => {
+        ctx.strokeStyle = bm.color;
+        ctx.globalAlpha = alpha * (bm.photophobia ? 0.35 : 0.45);
+        ctx.lineWidth = (bm.photophobia ? 8 : 14) * alpha;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = bm.photophobia ? bm.color : '#FFFFFF';
+        ctx.globalAlpha = alpha * 0.95;
+        ctx.lineWidth = 2.6 * alpha + 0.8;
+        ctx.beginPath();
+        const segs = 12;
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs;
+          let px = x1 + (x2 - x1) * t;
+          let py = y1 + (y2 - y1) * t;
+          if (i > 0 && i < segs && !bm.photophobia) {
+            const jitter = (Math.sin(i * 7.3 + this.clock * 45) * 5.5) * alpha;
+            if (Math.abs(x2 - x1) > Math.abs(y2 - y1)) py += jitter;
+            else px += jitter;
+          }
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      };
+
+      if (bm.dir === 'h' || bm.dir === 'x') drawBolt(4, bm.y, UTS.ARENA_W - 4, bm.y);
+      if (bm.dir === 'v' || bm.dir === 'x') drawBolt(bm.x, 4, bm.x, UTS.ARENA_H - 4);
+      ctx.restore();
+    }
+
+    drawOrbs(ctx, orbs, pal, skin = 'classic') {
       for (const orb of orbs) {
         if (!orb.alive) continue;
 
-        // Trilha luminosa
         if (orb.trail && orb.trail.length > 1) {
           ctx.save();
           ctx.lineCap = 'round';
           for (let i = 1; i < orb.trail.length; i++) {
             const t = i / orb.trail.length;
-            ctx.strokeStyle = pal.orbGlow;
-            ctx.globalAlpha = t * (pal.photophobia ? 0.28 : 0.48);
+            let trailCol = pal.orbGlow;
+            if (skin === 'comet') trailCol = '#FFD166';
+            else if (skin === 'supernova' && !pal.photophobia) trailCol = `hsl(${(this.clock * 220 + i * 20) % 360}, 95%, 65%)`;
+            else if (skin === 'blade') trailCol = pal.accent2;
+            else if (skin === 'plasma') trailCol = pal.lightning || pal.accent;
+
+            ctx.strokeStyle = trailCol;
+            ctx.globalAlpha = t * (pal.photophobia ? 0.28 : 0.52);
             ctx.lineWidth = orb.r * 1.45 * t;
             ctx.beginPath();
             ctx.moveTo(orb.trail[i - 1].x, orb.trail[i - 1].y);
             ctx.lineTo(orb.trail[i].x, orb.trail[i].y);
             ctx.stroke();
+
+            if (skin === 'comet' && i % 3 === 0) {
+              ctx.fillStyle = '#FFF5C2';
+              ctx.globalAlpha = t * 0.7;
+              ctx.beginPath();
+              ctx.arc(orb.trail[i].x, orb.trail[i].y, Math.max(1.2, orb.r * 0.3), 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
           ctx.restore();
         }
 
-        // Halo + Corpo do Orbe
         ctx.save();
         if (!pal.photophobia) {
-          ctx.fillStyle = pal.orbGlow;
+          ctx.fillStyle = skin === 'comet' ? '#FFD166' : skin === 'blade' ? pal.accent2 : pal.orbGlow;
           ctx.globalAlpha = 0.28;
           ctx.beginPath();
-          ctx.arc(orb.x, orb.y, orb.r * 1.65, 0, Math.PI * 2);
+          ctx.arc(orb.x, orb.y, orb.r * 1.68, 0, Math.PI * 2);
           ctx.fill();
         }
 
         ctx.globalAlpha = 1;
-        ctx.fillStyle = pal.orb;
-        ctx.beginPath();
-        ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
-        ctx.fill();
+        if (skin === 'blade') {
+          ctx.fillStyle = pal.orb;
+          drawStar(ctx, orb.x, orb.y, orb.r * 1.35, orb.r * 0.48, 4, this.clock * 14 + orb.id);
+          ctx.fill();
+        } else if (skin === 'comet') {
+          ctx.fillStyle = '#FFF7D6';
+          drawStar(ctx, orb.x, orb.y, orb.r * 1.28, orb.r * 0.58, 5, this.clock * 6);
+          ctx.fill();
+        } else if (skin === 'plasma') {
+          ctx.fillStyle = pal.orb;
+          ctx.beginPath();
+          ctx.arc(orb.x, orb.y, orb.r * 0.88, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = pal.lightning || pal.accent;
+          ctx.lineWidth = 1.6;
+          const a = this.clock * 12 + orb.id;
+          ctx.beginPath(); ctx.arc(orb.x, orb.y, orb.r * 1.25, a, a + 1.8); ctx.stroke();
+          ctx.beginPath(); ctx.arc(orb.x, orb.y, orb.r * 1.25, a + Math.PI, a + Math.PI + 1.8); ctx.stroke();
+        } else if (skin === 'supernova') {
+          const haloCol = pal.photophobia ? '#D4A55B' : `hsl(${(this.clock * 260) % 360}, 95%, 68%)`;
+          ctx.strokeStyle = haloCol;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(orb.x, orb.y, orb.r * 1.22, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = pal.orb;
+          ctx.beginPath();
+          ctx.arc(orb.x, orb.y, orb.r * 0.9, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = pal.orb;
+          ctx.beginPath();
+          ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
-        // Anel indicando quando está no último ricochete (0 restantes!)
         if (orb.bouncesLeft === 0) {
           ctx.strokeStyle = pal.bomb;
           ctx.lineWidth = 1.8;

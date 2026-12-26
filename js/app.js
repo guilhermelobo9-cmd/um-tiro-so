@@ -15,6 +15,8 @@
       bestCombo: 0,
       bestMegaWave: 1,
       bestMegaScore: 0,
+      bossesDefeated: 0,
+      orbSkin: 'classic',
       themeId: 'neon',
       colorblind: false,
       muted: false,
@@ -88,6 +90,7 @@
     btnResCopy: document.getElementById('btn-res-copy'),
 
     modalThemes: document.getElementById('modal-themes'),
+    skinList: document.getElementById('skin-list'),
     themeList: document.getElementById('theme-list'),
     btnCloseThemes: document.getElementById('btn-close-themes'),
     toast: document.getElementById('toast')
@@ -377,7 +380,31 @@
         renderer.spawnFloatText(ev.x, ev.y - 14, ev.chainDepth > 0 ? 'DOMINÓ!' : 'CHOQUE!', pal.bomb, true);
         UTS.audio.playBomb(ev.chainDepth);
         if (!pal.photophobia) {
-          session.hitStopTimer = 0.022; // Micro-pausa tátil de impacto
+          session.hitStopTimer = 0.022;
+        }
+      } else if (ev.kind === 'lightning') {
+        const lCol = pal.lightning || pal.accent;
+        renderer.spawnLightningBeam(ev.x, ev.y, ev.dir, lCol, pal.photophobia);
+        renderer.spawnBurst(ev.x, ev.y, lCol, 14, 190, pal.photophobia);
+        renderer.spawnFloatText(ev.x, ev.y - 14, ev.dir === 'x' ? '⚡ CRUZ ELÉTRICA!' : '⚡ RAIO!', lCol, true);
+        UTS.audio.playLightning();
+        if (!pal.photophobia) {
+          session.hitStopTimer = 0.018;
+        }
+      } else if (ev.kind === 'boss_hit') {
+        const bCol = pal.boss || pal.accent2;
+        renderer.spawnBurst(ev.x, ev.y, bCol, 7, 130, pal.photophobia);
+        UTS.audio.playBossHit(ev.hp, ev.maxHp);
+      } else if (ev.kind === 'boss_break') {
+        const bCol = pal.boss || pal.accent2;
+        renderer.spawnShockwave(ev.x, ev.y, ev.blastR || 112, bCol, pal.photophobia);
+        renderer.spawnBurst(ev.x, ev.y, bCol, 28, 240, pal.photophobia);
+        renderer.spawnFloatText(ev.x, ev.y - 18, '👑 CHEFE DESTRUÍDO!', pal.accent, true);
+        UTS.audio.playBossBreak();
+        save.bossesDefeated = (save.bossesDefeated || 0) + 1;
+        persistSave(save);
+        if (!pal.photophobia) {
+          session.hitStopTimer = 0.032;
         }
       } else if (ev.kind === 'boost') {
         renderer.spawnShockwave(ev.x, ev.y, 36, pal.boost, true);
@@ -707,6 +734,35 @@
   }
 
   function renderThemeModal() {
+    if (el.skinList) {
+      el.skinList.innerHTML = '';
+      for (const sk of UTS.ORB_SKINS) {
+        const unlocked = UTS.isSkinUnlocked(sk, save);
+        const curSkin = save.orbSkin || 'classic';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `theme-option ${curSkin === sk.id ? 'selected' : ''} ${unlocked ? '' : 'locked'}`;
+        btn.innerHTML = `
+          <div>
+            <div style="font-weight:800;font-size:13px">${sk.icon} ${sk.name} ${!unlocked ? '🔒' : ''}</div>
+            <div style="font-size:11px;opacity:0.78">${unlocked ? sk.tagline : sk.unlockReq.label}</div>
+          </div>
+          <span style="font-size:12px;font-weight:800;color:var(--accent)">${curSkin === sk.id ? 'ATIVO' : unlocked ? 'USAR' : '🔒'}</span>
+        `;
+        btn.onclick = () => {
+          if (!unlocked) {
+            showToast(sk.unlockReq.label);
+            return;
+          }
+          save.orbSkin = sk.id;
+          persistSave(save);
+          renderThemeModal();
+          showToast(`Skin equipada: ${sk.name}`);
+        };
+        el.skinList.appendChild(btn);
+      }
+    }
+
     el.themeList.innerHTML = '';
     for (const th of UTS.THEMES) {
       const unlocked = !th.unlockScore || save.bestScore >= th.unlockScore;
@@ -801,6 +857,10 @@
       ent = { id, type: 'crystal', x, y, r: 15, hp: 1, maxHp: 1, alive: true };
     } else if (session.sandboxTool === 'bomb') {
       ent = { id, type: 'bomb', x, y, r: 15.5, blastR: 82, alive: true };
+    } else if (session.sandboxTool === 'lightning') {
+      ent = { id, type: 'lightning', x, y, r: 15, dir: 'x', alive: true };
+    } else if (session.sandboxTool === 'boss') {
+      ent = { id, type: 'boss', x, y, r: 24, hp: 8, maxHp: 8, alive: true };
     } else if (session.sandboxTool === 'portal') {
       ent = { id, type: 'portal', x, y, r: 21, mult: 3, charges: 3, maxCharges: 3 };
     } else if (session.sandboxTool === 'vortex') {
@@ -811,7 +871,7 @@
     if (ent) {
       session.sim.entities.push(ent);
       session.sandboxBlueprint.push(Object.assign({}, ent));
-      if (ent.type === 'crystal') {
+      if (ent.type === 'crystal' || ent.type === 'boss') {
         session.sim.totalCrystals++;
         session.sim.remainingCrystals++;
       }
@@ -1057,6 +1117,9 @@
       ? session.level.solutionAngle + (session.level.hintOffset || 0)
       : null;
 
+    const feverThreshold = session.level && session.level.isMega ? 30 : 10;
+    const isFever = !!(session.sim && session.sim.shotFired && !session.sim.finished && session.sim.combo >= feverThreshold);
+
     renderer.render({
       palette: pal,
       colorblind: save.colorblind,
@@ -1065,6 +1128,8 @@
       shotFired: session.sim ? session.sim.shotFired : false,
       orbRadius: curOrbR,
       salvoCount: curSalvo,
+      orbSkin: save.orbSkin || 'classic',
+      fever: isFever,
       aimAngle: session.aimAngle,
       aimPoints,
       aimCancelling: session.aimCancelling,

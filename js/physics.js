@@ -46,6 +46,8 @@
       this.orbs = [];
       this.pendingLaunches = [];
       this.pendingBombs = [];
+      this.pendingLightnings = [];
+      this.bossesBroken = 0;
       this.events = [];
       this.time = 0;
       this.combo = 0;
@@ -58,11 +60,11 @@
 
       this.totalCrystals = 0;
       for (const e of this.entities) {
-        if (e.type === 'crystal') {
+        if (e.type === 'crystal' || e.type === 'boss') {
           e.alive = true;
           e.maxHp = e.hp;
           this.totalCrystals++;
-        } else if (e.type === 'bomb' || e.type === 'boost') {
+        } else if (e.type === 'bomb' || e.type === 'boost' || e.type === 'lightning') {
           e.alive = true;
         } else if (e.type === 'portal') {
           e.maxCharges = e.charges;
@@ -114,6 +116,76 @@
       return orb;
     }
 
+    triggerLightning(node, chainDepth = 0) {
+      if (!node.alive) return;
+      node.alive = false;
+      this.combo++;
+      const dir = node.dir || 'h'; // 'h' | 'v' | 'x'
+      const halfBand = 20;
+      if (!this.headless) {
+        this.events.push({ kind: 'lightning', x: node.x, y: node.y, dir, chainDepth });
+      }
+
+      for (const e of this.entities) {
+        if (!e.alive || e.id === node.id) continue;
+        const hitH = (dir === 'h' || dir === 'x') && Math.abs(e.y - node.y) <= halfBand + (e.r || 14);
+        const hitV = (dir === 'v' || dir === 'x') && Math.abs(e.x - node.x) <= halfBand + (e.r || 14);
+        if (!hitH && !hitV) continue;
+
+        if (e.type === 'crystal' || e.type === 'boss') {
+          e.hp -= 1;
+          if (e.hp <= 0) {
+            e.alive = false;
+            this.remainingCrystals--;
+            this.combo++;
+            if (e.type === 'boss') {
+              this.bossesBroken++;
+              this.detonateBossSupernova(e);
+            } else if (!this.headless) {
+              this.events.push({ kind: 'crystal_break', x: e.x, y: e.y, r: e.r, tier: e.maxHp, combo: this.combo, fromBomb: true });
+            }
+          } else if (!this.headless) {
+            this.events.push({
+              kind: e.type === 'boss' ? 'boss_hit' : 'crystal_hit',
+              x: e.x, y: e.y, r: e.r, hp: e.hp, maxHp: e.maxHp, combo: this.combo
+            });
+          }
+        } else if (e.type === 'bomb') {
+          this.pendingBombs.push({ bomb: e, triggerAt: this.time + 0.06, chainDepth: chainDepth + 1 });
+        } else if (e.type === 'lightning') {
+          this.pendingLightnings.push({ node: e, triggerAt: this.time + 0.075, chainDepth: chainDepth + 1 });
+        }
+      }
+    }
+
+    detonateBossSupernova(boss) {
+      if (!this.headless) {
+        this.events.push({ kind: 'boss_break', x: boss.x, y: boss.y, r: boss.r, blastR: 112 });
+      }
+      const blastR = 112;
+      for (const e of this.entities) {
+        if (!e.alive || e.id === boss.id) continue;
+        const dx = e.x - boss.x;
+        const dy = e.y - boss.y;
+        if (dx * dx + dy * dy > (blastR + (e.r || 14)) ** 2) continue;
+        if (e.type === 'crystal') {
+          e.hp -= 2;
+          if (e.hp <= 0) {
+            e.alive = false;
+            this.remainingCrystals--;
+            this.combo++;
+            if (!this.headless) {
+              this.events.push({ kind: 'crystal_break', x: e.x, y: e.y, r: e.r, tier: e.maxHp, combo: this.combo, fromBomb: true });
+            }
+          }
+        } else if (e.type === 'bomb') {
+          this.pendingBombs.push({ bomb: e, triggerAt: this.time + 0.08, chainDepth: 1 });
+        } else if (e.type === 'lightning') {
+          this.pendingLightnings.push({ node: e, triggerAt: this.time + 0.08, chainDepth: 1 });
+        }
+      }
+    }
+
     detonateBomb(bomb, chainDepth = 0) {
       if (!bomb.alive) return;
       bomb.alive = false;
@@ -127,17 +199,19 @@
 
       for (const e of this.entities) {
         if (!e.alive) continue;
-        if (e.type === 'crystal') {
+        if (e.type === 'crystal' || e.type === 'boss') {
           const dx = e.x - bomb.x;
           const dy = e.y - bomb.y;
           if (dx * dx + dy * dy <= (bomb.blastR + e.r * 0.45) ** 2) {
-            // Bomba tira 1 de blindagem (cristais 2-HP e 3-HP exigem múltiplos impactos!)
             e.hp -= 1;
             if (e.hp <= 0) {
               e.alive = false;
               this.remainingCrystals--;
               this.combo++;
-              if (!this.headless) {
+              if (e.type === 'boss') {
+                this.bossesBroken++;
+                this.detonateBossSupernova(e);
+              } else if (!this.headless) {
                 this.events.push({
                   kind: 'crystal_break',
                   x: e.x,
@@ -149,7 +223,10 @@
                 });
               }
             } else if (!this.headless) {
-              this.events.push({ kind: 'crystal_hit', x: e.x, y: e.y, r: e.r, hp: e.hp, combo: this.combo });
+              this.events.push({
+                kind: e.type === 'boss' ? 'boss_hit' : 'crystal_hit',
+                x: e.x, y: e.y, r: e.r, hp: e.hp, maxHp: e.maxHp, combo: this.combo
+              });
             }
           }
         } else if (e.type === 'bomb' && e.id !== bomb.id) {
@@ -157,6 +234,12 @@
           const dy = e.y - bomb.y;
           if (dx * dx + dy * dy <= chainRSq) {
             this.pendingBombs.push({ bomb: e, triggerAt: this.time + 0.085, chainDepth: chainDepth + 1 });
+          }
+        } else if (e.type === 'lightning') {
+          const dx = e.x - bomb.x;
+          const dy = e.y - bomb.y;
+          if (dx * dx + dy * dy <= chainRSq) {
+            this.pendingLightnings.push({ node: e, triggerAt: this.time + 0.07, chainDepth: chainDepth + 1 });
           }
         }
       }
@@ -191,12 +274,19 @@
         }
       }
 
-      // Processa detonações em cadeia agendadas
+      // Processa detonações em cadeia agendadas (bombas + raios relâmpago)
       for (let i = this.pendingBombs.length - 1; i >= 0; i--) {
         const item = this.pendingBombs[i];
         if (this.time >= item.triggerAt) {
           this.pendingBombs.splice(i, 1);
           this.detonateBomb(item.bomb, item.chainDepth);
+        }
+      }
+      for (let i = this.pendingLightnings.length - 1; i >= 0; i--) {
+        const item = this.pendingLightnings[i];
+        if (this.time >= item.triggerAt) {
+          this.pendingLightnings.splice(i, 1);
+          this.triggerLightning(item.node, item.chainDepth);
         }
       }
 
@@ -302,14 +392,14 @@
 
         // 4. Interação com entidades do tabuleiro
         for (const e of this.entities) {
-          if (e.type === 'crystal') {
+          if (e.type === 'crystal' || e.type === 'boss') {
             if (!e.alive) continue;
             const dx = orb.x - e.x;
             const dy = orb.y - e.y;
             const dist = Math.hypot(dx, dy);
             const minDist = orb.r + e.r;
 
-            // Registra quase-acerto dramático quando falta só 1 cristal!
+            // Registra quase-acerto dramático quando falta só 1 alvo!
             if (this.remainingCrystals === 1) {
               const gap = Math.max(0, dist - minDist);
               if (gap < this.closestMissDist) this.closestMissDist = gap;
@@ -333,31 +423,43 @@
                 if (e.hp <= 0) {
                   e.alive = false;
                   this.remainingCrystals--;
-                  // Sem ricochetes grátis na Campanha — cada tabela na parede conta de verdade!
-                  if (this.isMega && this.combo % 22 === 0) {
-                    orb.bouncesLeft = Math.min(5, orb.bouncesLeft + 1);
-                  }
-                  if (!this.headless) {
-                    this.events.push({
-                      kind: 'crystal_break',
-                      x: e.x,
-                      y: e.y,
-                      r: e.r,
-                      tier: e.maxHp,
-                      combo: this.combo
-                    });
+                  if (e.type === 'boss') {
+                    this.bossesBroken++;
+                    this.detonateBossSupernova(e);
+                  } else {
+                    if (this.isMega && this.combo % 22 === 0) {
+                      orb.bouncesLeft = Math.min(5, orb.bouncesLeft + 1);
+                    }
+                    if (!this.headless) {
+                      this.events.push({
+                        kind: 'crystal_break',
+                        x: e.x,
+                        y: e.y,
+                        r: e.r,
+                        tier: e.maxHp,
+                        combo: this.combo
+                      });
+                    }
                   }
                 } else if (!this.headless) {
                   this.events.push({
-                    kind: 'crystal_hit',
+                    kind: e.type === 'boss' ? 'boss_hit' : 'crystal_hit',
                     x: e.x,
                     y: e.y,
                     r: e.r,
                     hp: e.hp,
+                    maxHp: e.maxHp,
                     combo: this.combo
                   });
                 }
               }
+            }
+          } else if (e.type === 'lightning') {
+            if (!e.alive) continue;
+            const dx = orb.x - e.x;
+            const dy = orb.y - e.y;
+            if (dx * dx + dy * dy <= (orb.r + e.r) ** 2) {
+              this.triggerLightning(e, 0);
             }
           } else if (e.type === 'bomb') {
             if (!e.alive) continue;
@@ -468,7 +570,7 @@
       }
 
       const anyOrbAlive = this.orbs.some((o) => o.alive);
-      if (!anyOrbAlive && this.pendingBombs.length === 0 && this.pendingLaunches.length === 0) {
+      if (!anyOrbAlive && this.pendingBombs.length === 0 && this.pendingLightnings.length === 0 && this.pendingLaunches.length === 0) {
         this.finished = true;
         if (!this.headless) {
           this.events.push({
@@ -494,7 +596,7 @@
     // Detecta momento cinematográfico: falta 1 cristal e um orbe está indo direto nele!
     shouldSlowMo() {
       if (this.finished || this.remainingCrystals !== 1) return null;
-      const lastCrystal = this.entities.find((e) => e.type === 'crystal' && e.alive);
+      const lastCrystal = this.entities.find((e) => (e.type === 'crystal' || e.type === 'boss') && e.alive);
       if (!lastCrystal) return null;
       for (const orb of this.orbs) {
         if (!orb.alive) continue;
@@ -581,7 +683,7 @@
               bounced = true;
             }
           }
-        } else if (e.type === 'crystal' || e.type === 'bomb' || e.type === 'portal' || e.type === 'hazard') {
+        } else if (e.type === 'crystal' || e.type === 'boss' || e.type === 'bomb' || e.type === 'lightning' || e.type === 'portal' || e.type === 'hazard') {
           const dx = x - e.x;
           const dy = y - e.y;
           if (dx * dx + dy * dy <= (orbR + e.r) ** 2) {
@@ -618,7 +720,7 @@
       clearedRatio: sim.totalCrystals > 0 ? (sim.totalCrystals - sim.remainingCrystals) / sim.totalCrystals : 1,
       remaining: sim.remainingCrystals,
       combo: sim.combo,
-      unhitIds: sim.entities.filter((e) => e.type === 'crystal' && e.alive).map((e) => e.id)
+      unhitIds: sim.entities.filter((e) => (e.type === 'crystal' || e.type === 'boss') && e.alive).map((e) => e.id)
     };
   };
 

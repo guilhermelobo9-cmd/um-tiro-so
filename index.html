@@ -75,8 +75,10 @@
       <button data-tool="swarm" class="tool-chip" type="button">+❖ Pintar Enxame</button>
       <button data-tool="crystal" class="tool-chip" type="button">+◆ Cristal</button>
       <button data-tool="bomb" class="tool-chip" type="button">+✺ Bomba</button>
+      <button data-tool="lightning" class="tool-chip" type="button">+⚡ Raio</button>
       <button data-tool="portal" class="tool-chip" type="button">+×3 Portal</button>
       <button data-tool="vortex" class="tool-chip" type="button">+◎ Vórtice</button>
+      <button data-tool="boss" class="tool-chip" type="button">+👑 Chefe</button>
       <button data-tool="hazard" class="tool-chip" type="button">+✕ Anulador</button>
       <button id="btn-sandbox-mega" class="tool-chip mega-chip" type="button">💥 Lotar 100+</button>
       <button id="btn-sandbox-reset" class="tool-chip" type="button">↺ Restaurar</button>
@@ -131,7 +133,7 @@
         </div>
 
         <div class="settings-row">
-          <button id="btn-open-themes" class="ghost-btn" type="button">🎨 Temas &amp; Fotofobia</button>
+          <button id="btn-open-themes" class="ghost-btn" type="button">🎨 Temas &amp; Skins</button>
           <button id="btn-toggle-cb" class="ghost-btn" type="button">👁 Daltônico: OFF</button>
         </div>
       </div>
@@ -177,14 +179,17 @@
       </div>
     </div>
 
-    <!-- Modal de Temas & Acessibilidade (Fotofobia + Daltônico) -->
+    <!-- Modal de Temas, Skins de Orbes & Acessibilidade (Fotofobia + Daltônico) -->
     <div id="modal-themes" class="modal-backdrop hidden">
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="themes-title">
         <div class="modal-header-inline">
-          <h3 id="themes-title">Temas &amp; Conforto Visual</h3>
+          <h3 id="themes-title">Temas &amp; Skins de Orbes</h3>
           <button id="btn-close-themes" class="icon-btn" type="button" aria-label="Fechar">✕</button>
         </div>
-        <p class="modal-note">Inclui <strong>Fotofobia Suave</strong> (baixa luminância, sem flashes e sem tremor de tela) e <strong>Modo Daltônico</strong> (formas geométricas + paleta Okabe-Ito).</p>
+        <p class="modal-note">Escolha o visual da arena (inclui <strong>Fotofobia Suave</strong> sem flashes) e personalize suas bolinhas:</p>
+        <div class="section-mini-label">SKINS DE ORBES</div>
+        <div id="skin-list" class="theme-list"></div>
+        <div class="section-mini-label">TEMAS DA ARENA</div>
         <div id="theme-list" class="theme-list"></div>
       </div>
     </div>

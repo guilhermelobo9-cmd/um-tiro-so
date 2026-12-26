@@ -28,6 +28,12 @@
   function hazard(x, y, r = 13.5) {
     return { id: id('h'), type: 'hazard', x, y, r };
   }
+  function lightning(x, y, dir = 'h', r = 15) {
+    return { id: id('l'), type: 'lightning', x, y, r, dir };
+  }
+  function boss(x, y, hp = 6, r = 25) {
+    return { id: id('k'), type: 'boss', x, y, r, hp };
+  }
 
   function distToSegment(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1;
@@ -183,10 +189,13 @@
       // Se estiver DIFÍCIL DEMAIS (winAngles < minWins), abre margem real de acerto!
       if (bestRes && bestRes.unhitIds && bestRes.unhitIds.length > 0) {
         const unhitSet = new Set(bestRes.unhitIds);
-        // 1º: Amacia blindagem dos cristais sobreviventes
+        // 1º: Amacia blindagem dos cristais ou do Chefe sobrevivente
         let softened = false;
         for (const e of level.entities) {
           if (e.type === 'crystal' && unhitSet.has(e.id) && e.hp > 1) {
+            e.hp -= 1;
+            softened = true;
+          } else if (e.type === 'boss' && unhitSet.has(e.id) && e.hp > 4) {
             e.hp -= 1;
             softened = true;
           }
@@ -262,6 +271,9 @@
         if (e.type === 'crystal' && unionIds.has(e.id) && e.hp > 1) {
           e.hp = 1;
           softened = true;
+        } else if (e.type === 'boss' && unionIds.has(e.id) && e.hp > 3) {
+          e.hp = Math.max(3, e.hp - 1);
+          softened = true;
         }
       }
       if (!softened) {
@@ -315,8 +327,8 @@
         break;
 
       case 3:
-        title = 'Cascata Dupla';
-        subtitle = 'Multiplique 1 orbe em 6 passando pelos portais em V';
+        title = 'Cascata Elétrica';
+        subtitle = 'Acerte o cristal ⚡ Relâmpago para cortar a fileira inteira!';
         entities = [
           bumper(148, 392, 212, 392, 8),
           portal(116, 352, 2, 1),
@@ -325,12 +337,12 @@
           portal(234, 258, 3, 1),
           bumper(36, 215, 86, 165, 8),
           bumper(324, 215, 274, 165, 8),
-          bomb(142, 150, 96),
-          bomb(218, 150, 96),
-          crystal(92, 132, 1), crystal(136, 112, 1), crystal(180, 112, 1),
-          crystal(224, 112, 1), crystal(268, 132, 1),
-          crystal(108, 182, 1), crystal(180, 166, 1), crystal(252, 182, 1),
-          crystal(146, 206, 1), crystal(214, 206, 1)
+          lightning(180, 114, 'h', 15),
+          bomb(142, 166, 94),
+          bomb(218, 166, 94),
+          crystal(72, 114, 1), crystal(124, 114, 1), crystal(236, 114, 1), crystal(288, 114, 1),
+          crystal(108, 182, 1), crystal(180, 178, 1), crystal(252, 182, 1),
+          crystal(146, 214, 1), crystal(214, 214, 1)
         ];
         break;
 
@@ -350,19 +362,22 @@
         break;
 
       case 5:
-        title = 'Cristais Blindados';
-        subtitle = 'Alvos dourados (2) exigem dois impactos — cruze os tiros!';
+        title = '👑 Chefe: Guardião Prisma';
+        subtitle = 'Quebre o Núcleo Chefe (6 HP) usando portais ×3 e raios ⚡!';
         entities = [
           bumper(144, 376, 216, 376, 8),
           portal(112, 348, 3, 1),
           portal(248, 348, 3, 1),
           boost(180, 282, 2),
-          bomb(116, 180, 96),
-          bomb(244, 180, 96),
-          crystal(180, 144, 2, 17.5),
-          crystal(180, 204, 2, 17.5),
-          crystal(108, 132, 1), crystal(144, 162, 2, 17), crystal(216, 162, 2, 17), crystal(252, 132, 1),
-          crystal(76, 208, 1), crystal(284, 208, 1)
+          lightning(108, 152, 'h', 15),
+          lightning(252, 152, 'h', 15),
+          bomb(116, 208, 94),
+          bomb(244, 208, 94),
+          boss(180, 152, 6, 25),
+          crystal(180, 86, 1),
+          crystal(126, 102, 1), crystal(234, 102, 1),
+          crystal(72, 152, 1), crystal(288, 152, 1),
+          crystal(80, 224, 1), crystal(280, 224, 1)
         ];
         break;
 
@@ -444,24 +459,23 @@
         break;
 
       default:
-        title = 'Supernova Nível 10';
-        subtitle = 'Chefe da Campanha: núcleo 3-HP + anuladores duplos ✕!';
+        title = '👑 Chefe: Supernova 10';
+        subtitle = 'Chefe da Campanha (6 HP) + raios ⚡ + anuladores ✕!';
         entities = [
-          hazard(136, 374, 13.5),
-          hazard(224, 374, 13.5),
+          hazard(134, 376, 13.5),
+          hazard(226, 376, 13.5),
           portal(180, 388, 3, 1),
           bumper(132, 315, 228, 315, 8),
           portal(82, 290, 2, 1),
           portal(278, 290, 2, 1),
-          vortex(180, 235, 1, 94, 770),
-          bomb(104, 175, 96),
-          bomb(256, 175, 96),
-          bomb(180, 115, 100),
-          crystal(180, 165, 3, 20),
-          crystal(135, 135, 2), crystal(225, 135, 2),
-          crystal(80, 125, 1), crystal(280, 125, 1),
-          crystal(145, 85, 2), crystal(180, 75, 2), crystal(215, 85, 2),
-          crystal(68, 215, 1), crystal(292, 215, 1)
+          vortex(180, 242, 1, 90, 750),
+          lightning(180, 198, 'x', 15),
+          bomb(104, 148, 96),
+          bomb(256, 148, 96),
+          boss(180, 138, 6, 26),
+          crystal(80, 118, 1), crystal(280, 118, 1),
+          crystal(136, 84, 1), crystal(180, 74, 2), crystal(224, 84, 1),
+          crystal(68, 208, 1), crystal(292, 208, 1)
         ];
         break;
     }
@@ -748,6 +762,9 @@
         if (e.type === 'crystal' && unhit.has(e.id) && e.hp > 1) {
           e.hp = 1;
           softened = true;
+        } else if (e.type === 'boss' && unhit.has(e.id) && e.hp > 4) {
+          e.hp = Math.max(4, e.hp - 2);
+          softened = true;
         }
       }
       if (!softened) {
@@ -815,11 +832,12 @@
       entities.push(portal(180, 286, 2, pCharges));
 
       const bombCoords = [
-        [180, 166], [108, 152], [252, 152], [180, 102]
+        [108, 152], [252, 152], [180, 102]
       ];
       for (const [bx, by] of bombCoords) {
         entities.push({ id: id('b'), type: 'bomb', x: bx, y: by, r: 14, blastR: 70 });
       }
+      entities.push(lightning(180, 166, 'x', 14.5));
 
       for (let row = 0; row < 10; row++) {
         const y = 62 + row * 19.5;
@@ -905,9 +923,9 @@
         }
       }
     } else {
-      // Muralha Matriz (Onda 4+)
-      title = `Onda ${waveNum} — Muralha Matriz`;
-      subtitle = `Passe limpo pelos portais sem encostar nos anuladores ✕! (Meta: ${passPct}%)`;
+      // Muralha do Chefe (Onda 4, 8, 12...)
+      title = `👑 Onda ${waveNum} — Muralha do Chefe`;
+      subtitle = `Destrua o Chefe central + blocos com raios ⚡! (Meta: ${passPct}%)`;
 
       entities.push(hazard(180, 396, 13.5));
       if (waveNum >= 8) {
@@ -919,12 +937,15 @@
       entities.push(portal(92, 362, 3, 4));
       entities.push(portal(268, 362, 3, 4));
       entities.push(portal(180, 302, 3, 4));
+      entities.push(boss(180, 146, Math.min(12, 6 + Math.floor(waveNum / 2)), 23));
+      entities.push(lightning(108, 146, 'h', 14));
+      entities.push(lightning(252, 146, 'h', 14));
 
       const diagBombs = [
-        [84, 206], [136, 156], [180, 110], [224, 156], [276, 206], [180, 198]
+        [84, 206], [180, 92], [276, 206], [180, 202]
       ];
       for (const [bx, by] of diagBombs) {
-        entities.push({ id: id('b'), type: 'bomb', x: bx, y: by, r: 14, blastR: 78 });
+        entities.push({ id: id('b'), type: 'bomb', x: bx, y: by, r: 14, blastR: 76 });
       }
 
       for (let row = 0; row < 10; row++) {

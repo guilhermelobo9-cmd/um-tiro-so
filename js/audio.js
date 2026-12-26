@@ -209,6 +209,87 @@
       osc.stop(now + 0.15);
     }
 
+    playLightning() {
+      const ctx = this.ensure();
+      this.vibrate([14, 16, 22]);
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      // Varredura elétrica aguda + estalo cristalino
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(1480, now);
+      osc.frequency.exponentialRampToValueAtTime(220, now + 0.18);
+      const filt = ctx.createBiquadFilter();
+      filt.type = 'highpass';
+      filt.frequency.setValueAtTime(520, now);
+      g.gain.setValueAtTime(0.14, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.20);
+      osc.connect(filt).connect(g).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.21);
+
+      const chime = ctx.createOscillator();
+      const cg = ctx.createGain();
+      chime.type = 'triangle';
+      chime.frequency.setValueAtTime(1760, now);
+      cg.gain.setValueAtTime(0.09, now);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      chime.connect(cg).connect(ctx.destination);
+      chime.start(now);
+      chime.stop(now + 0.17);
+    }
+
+    playBossHit(hpLeft, maxHp) {
+      const ctx = this.ensure();
+      this.vibrate(14);
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const progress = 1 - Math.max(0, hpLeft) / Math.max(1, maxHp);
+      const base = 180 + progress * 240;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(base, now);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.65, now + 0.12);
+      g.gain.setValueAtTime(0.18, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    }
+
+    playBossBreak() {
+      const ctx = this.ensure();
+      this.vibrate([25, 25, 45]);
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      // Sub-drop cinematográfico + acorde triunfal
+      const sub = ctx.createOscillator();
+      const sg = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(160, now);
+      sub.frequency.exponentialRampToValueAtTime(34, now + 0.42);
+      sg.gain.setValueAtTime(0.28, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+      sub.connect(sg).connect(ctx.destination);
+      sub.start(now);
+      sub.stop(now + 0.45);
+
+      [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        const t = now + i * 0.042;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.11, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.36);
+      });
+    }
+
     playSlowMoCue() {
       const ctx = this.ensure();
       if (!ctx) return;
