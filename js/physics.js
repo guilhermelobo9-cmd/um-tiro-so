@@ -68,6 +68,9 @@
           e.alive = true;
         } else if (e.type === 'portal') {
           e.maxCharges = e.charges;
+        } else if (e.type === 'bumper' && e.moveAmp) {
+          e.baseX1 = e.x1;
+          e.baseX2 = e.x2;
         }
       }
       this.remainingCrystals = this.totalCrystals;
@@ -261,6 +264,15 @@
     stepSub(dt) {
       if (this.finished || !this.shotFired) return;
       this.time += dt;
+
+      // Atualiza escudos móveis (Patamar Perigo / Veterano / Lendário!)
+      for (const e of this.entities) {
+        if (e.type === 'bumper' && e.moveAmp) {
+          const off = Math.sin(this.time * (e.moveSpeed || 1.5) + (e.movePhase || 0)) * e.moveAmp;
+          e.x1 = e.baseX1 + off;
+          e.x2 = e.baseX2 + off;
+        }
+      }
 
       // Dispara bolinhas menores em rajada rápida no mesmo ângulo travado (Modo Demolição)
       for (let i = this.pendingLaunches.length - 1; i >= 0; i--) {

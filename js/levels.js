@@ -16,8 +16,16 @@
   function bomb(x, y, blastR = 78, r = 16) {
     return { id: id('b'), type: 'bomb', x, y, r, blastR: Math.min(82, Math.max(58, Math.round(blastR * 0.80))) };
   }
-  function bumper(x1, y1, x2, y2, r = 8) {
-    return { id: id('w'), type: 'bumper', x1, y1, x2, y2, r };
+  function bumper(x1, y1, x2, y2, r = 8, moveAmp = 0, moveSpeed = 1.45) {
+    const b = { id: id('w'), type: 'bumper', x1, y1, x2, y2, r };
+    if (moveAmp > 0) {
+      b.baseX1 = x1;
+      b.baseX2 = x2;
+      b.moveAmp = moveAmp;
+      b.moveSpeed = moveSpeed;
+      b.movePhase = 0;
+    }
+    return b;
   }
   function vortex(x, y, spin = 1, pullR = 94, strength = 770) {
     return { id: id('v'), type: 'vortex', x, y, r: 18, pullR, strength, spin };
@@ -74,16 +82,18 @@
     return { x: 84, y: 375 };
   }
 
-  // Faixa alvo de ângulos vencedores (em 80 amostras) por nível de dificuldade:
-  // Começo acolhedor (~22-32%) -> meio tático (~11-18%) -> veterano afiado (~5-11%, nunca < 4/80!)
+  // Faixa alvo de ângulos vencedores derivada diretamente do Patamar Progressivo (UTS.getDifficultyTier)
   function getDifficultyBounds(diff) {
-    if (diff <= 1) return { minWins: 16, maxWins: 28, allowHazards: false, blockStraight: false };
-    if (diff === 2) return { minWins: 11, maxWins: 22, allowHazards: false, blockStraight: true };
-    if (diff <= 4) return { minWins: 9, maxWins: 18, allowHazards: false, blockStraight: true };
-    if (diff === 5) return { minWins: 8, maxWins: 15, allowHazards: false, blockStraight: true };
-    if (diff <= 7) return { minWins: 6, maxWins: 13, allowHazards: true, blockStraight: true };
-    if (diff <= 10) return { minWins: 5, maxWins: 10, allowHazards: true, blockStraight: true };
-    return { minWins: 4, maxWins: 8, allowHazards: true, blockStraight: true };
+    const t = UTS.getDifficultyTier(diff, false);
+    const minWins = Math.max(4, Math.round((t.minPct / 100) * 80));
+    const maxWins = Math.max(minWins + 4, Math.round((t.maxPct / 100) * 80));
+    return {
+      minWins,
+      maxWins,
+      allowHazards: t.allowHazards,
+      blockStraight: t.blockStraight,
+      tierInfo: t
+    };
   }
 
   function largestContiguousCluster(angles, maxStep) {
@@ -402,13 +412,14 @@
 
       case 7:
         title = 'Pinball Cósmico';
-        subtitle = 'Desvie do anulador ✕ e use as sobrecargas +2 nos cantos';
+        subtitle = 'Escudo móvel patrulhando o centro + anulador ✕!';
         entities = [
           hazard(180, 386, 14),
+          bumper(146, 304, 214, 304, 8, 46, 1.45),
           portal(124, 372, 2, 1),
           portal(236, 372, 2, 1),
-          boost(112, 304, 2),
-          boost(248, 304, 2),
+          boost(88, 304, 2),
+          boost(272, 304, 2),
           bumper(55, 250, 115, 210, 8),
           bumper(305, 250, 245, 210, 8),
           portal(180, 225, 3, 1),
@@ -480,14 +491,16 @@
         break;
     }
 
+    const tier = UTS.getDifficultyTier(stageNum, false);
     return verifyAndTuneLevel({
       stage: stageNum,
       difficulty: stageNum,
+      tierInfo: tier,
       title,
       subtitle,
-      baseBounces: stageNum <= 7 ? 4 : 3,
-      previewLength: stageNum <= 3 ? 300 : stageNum <= 6 ? 230 : stageNum <= 9 ? 180 : 145,
-      previewBounces: stageNum <= 3 ? 2 : stageNum <= 9 ? 1 : 0,
+      baseBounces: tier.baseBounces,
+      previewLength: tier.previewLength,
+      previewBounces: tier.previewBounces,
       entities
     }, UTS.mulberry32(stageNum * 977));
   }
@@ -625,26 +638,33 @@
       }
     }
 
+    const tier = UTS.getDifficultyTier(diff, false);
+    if (tier.allowMoving && entities.some((e) => e.type === 'bumper')) {
+      const b0 = entities.find((e) => e.type === 'bumper');
+      if (b0 && Math.abs(b0.y1 - b0.y2) < 12) {
+        b0.baseX1 = b0.x1;
+        b0.baseX2 = b0.x2;
+        b0.moveAmp = 42;
+        b0.moveSpeed = 1.45;
+        b0.movePhase = 0;
+      }
+    }
     return verifyAndTuneLevel({
       stage: stageNum,
       difficulty: diff,
+      tierInfo: tier,
       title,
       subtitle,
-      baseBounces: diff <= 7 ? 4 : 3,
-      previewLength: diff <= 3 ? 280 : diff <= 7 ? 210 : 145,
-      previewBounces: diff <= 3 ? 2 : diff <= 8 ? 1 : 0,
+      baseBounces: tier.baseBounces,
+      previewLength: tier.previewLength,
+      previewBounces: tier.previewBounces,
       entities
     }, rng);
   }
 
-  // Meta progressiva da Demolição Total: começa prazerosa (88% -> 90% -> 93% -> 95% -> 97% -> 100%)
+  // Meta progressiva da Demolição Total derivada do Patamar Progressivo
   function getDemolitionPassPct(waveNum) {
-    if (waveNum <= 1) return 88;
-    if (waveNum === 2) return 90;
-    if (waveNum === 3) return 93;
-    if (waveNum === 4) return 95;
-    if (waveNum <= 6) return 97;
-    return 100;
+    return UTS.getDifficultyTier(waveNum, true).passPct;
   }
 
   // Validador progressivo e rápido (< 600ms) para Demolição Total
@@ -653,10 +673,11 @@
     const minA = -Math.PI + 0.18;
     const maxA = -0.18;
     const w = level.stage || 1;
-    const reqRatio = (level.passPct || 90) / 100;
-    const minPassWins = w <= 1 ? 4 : w === 2 ? 3 : 2;
-    const maxPassWins = w <= 1 ? 7 : w === 2 ? 6 : w <= 4 ? 5 : 4;
-    const allowHazards = w >= 3;
+    const tier = level.tierInfo || UTS.getDifficultyTier(w, true);
+    const reqRatio = (level.passPct || tier.passPct || 90) / 100;
+    const minPassWins = Math.max(2, Math.round((tier.minPct / 100) * SAMPLES));
+    const maxPassWins = Math.max(minPassWins + 2, Math.round((tier.maxPct / 100) * SAMPLES));
+    const allowHazards = tier.allowHazards;
 
     for (let attempt = 0; attempt < 3; attempt++) {
       let bestAngle = -Math.PI / 2 + 0.32;
@@ -817,12 +838,12 @@
       // Colmeia Supernova (Onda 1 = sem anuladores ✕; Ondas 5, 9... = com anuladores!)
       title = `Onda ${waveNum} — Colmeia Supernova`;
       subtitle = waveNum <= 2
-        ? `Mire nos portais ×3 para lançar um enxame na colmeia! (Meta: ${passPct}%)`
-        : `Desvie dos anuladores ✕ e infiltre a colmeia! (Meta: ${passPct}%)`;
+        ? 'Mire nos portais ×3 para lançar um enxame na colmeia!'
+        : 'Desvie dos anuladores ✕ e infiltre a colmeia!';
 
       if (waveNum >= 5) {
         entities.push(hazard(180, 378, 14));
-        entities.push(bumper(142, 332, 218, 332, 8));
+        entities.push(bumper(144, 332, 216, 332, 8, 48, 1.55));
       } else {
         entities.push(bumper(148, 356, 212, 356, 8));
       }
@@ -856,7 +877,7 @@
     } else if (archetype === 1) {
       // Fortaleza Explosiva (Onda 2 = escudo sem ✕; Ondas 6, 10... = com ✕!)
       title = `Onda ${waveNum} — Fortaleza Explosiva`;
-      subtitle = `Tabelinha lateral para invadir o paiol da fortaleza! (Meta: ${passPct}%)`;
+      subtitle = 'Tabelinha lateral para invadir o paiol da fortaleza!';
 
       entities.push(bumper(126, 344, 234, 344, 8));
       if (waveNum >= 6) {
@@ -891,7 +912,7 @@
     } else if (archetype === 2) {
       // Galáxia Vórtice (Onda 3 introduz o 1º anulador ✕ central na Demolição!)
       title = `Onda ${waveNum} — Furacão Cósmico`;
-      subtitle = `Cuidado com o anulador central ✕ — curve pelos vórtices! (Meta: ${passPct}%)`;
+      subtitle = 'Cuidado com o anulador central ✕ — curve pelos vórtices!';
 
       entities.push(hazard(180, 372, 13.5));
       if (waveNum >= 7) entities.push(hazard(180, 268, 13.5));
@@ -925,7 +946,7 @@
     } else {
       // Muralha do Chefe (Onda 4, 8, 12...)
       title = `👑 Onda ${waveNum} — Muralha do Chefe`;
-      subtitle = `Destrua o Chefe central + blocos com raios ⚡! (Meta: ${passPct}%)`;
+      subtitle = 'Destrua o Chefe central + blocos com raios ⚡!';
 
       entities.push(hazard(180, 396, 13.5));
       if (waveNum >= 8) {
@@ -960,18 +981,20 @@
       }
     }
 
+    const tier = UTS.getDifficultyTier(waveNum, true);
     return verifyDemolitionLevel({
       stage: waveNum,
-      passPct,
+      passPct: tier.passPct,
+      tierInfo: tier,
       title,
       subtitle,
       isMega: true,
       orbRadius: UTS.MEGA_ORB_R,
       salvoCount: UTS.MEGA_SALVO_COUNT,
       maxOrbs: UTS.MEGA_MAX_ORBS,
-      baseBounces: 4,
-      previewLength: waveNum <= 2 ? 245 : waveNum <= 5 ? 195 : 155,
-      previewBounces: waveNum <= 2 ? 2 : 1,
+      baseBounces: tier.baseBounces,
+      previewLength: tier.previewLength,
+      previewBounces: tier.previewBounces,
       entities
     }, rng);
   }

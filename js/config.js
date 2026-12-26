@@ -222,6 +222,103 @@
     return false;
   };
 
+  UTS.getDifficultyTier = function (levelNum, isMega = false) {
+    const n = Math.max(1, levelNum || 1);
+    if (!isMega) {
+      if (n <= 2) {
+        return {
+          tier: 1, id: 'warmup', label: 'AQUECIMENTO', stars: '★☆☆☆', color: '#39FF88',
+          scoreMult: 1.0, baseBounces: 5, previewLength: 320, previewBounces: 2,
+          minPct: n === 1 ? 30 : 24, maxPct: n === 1 ? 44 : 35,
+          allowHazards: false, allowMoving: false, blockStraight: n >= 2,
+          rulesText: '5 tabelas • Mira longa'
+        };
+      }
+      if (n <= 5) {
+        return {
+          tier: 2, id: 'tactical', label: 'TÁTICO', stars: '★★☆☆', color: '#00E5FF',
+          scoreMult: 1.25, baseBounces: 4, previewLength: 245, previewBounces: 1,
+          minPct: 16, maxPct: 26,
+          allowHazards: false, allowMoving: false, blockStraight: true,
+          rulesText: '4 tabelas • Blindagem & ⚡'
+        };
+      }
+      if (n <= 9) {
+        return {
+          tier: 3, id: 'danger', label: 'PERIGO', stars: '★★★☆', color: '#FFB800',
+          scoreMult: 1.5, baseBounces: n <= 7 ? 4 : 3, previewLength: 190, previewBounces: 1,
+          minPct: 10, maxPct: 18,
+          allowHazards: true, allowMoving: n >= 7, blockStraight: true,
+          rulesText: n >= 7 ? 'Minas ✕ • Escudo Móvel' : 'Minas ✕ • Mira média'
+        };
+      }
+      if (n <= 14) {
+        return {
+          tier: 4, id: 'veteran', label: 'VETERANO', stars: '★★★★', color: '#FF3D8B',
+          scoreMult: 2.0, baseBounces: 3, previewLength: 145, previewBounces: 0,
+          minPct: 6, maxPct: 12,
+          allowHazards: true, allowMoving: true, blockStraight: true,
+          rulesText: '3 tabelas • Mira curta • ✕'
+        };
+      }
+      return {
+        tier: 5, id: 'legend', label: 'LENDÁRIO', stars: '💀 MESTRE', color: '#B967FF',
+        scoreMult: 2.5, baseBounces: 3, previewLength: 120, previewBounces: 0,
+        minPct: 5, maxPct: 9,
+        allowHazards: true, allowMoving: true, blockStraight: true,
+        rulesText: 'Mira sniper • 3 tabelas • ×2.5 pts'
+      };
+    }
+
+    // Patamares progressivos do Modo Demolição Total (Ondas 1 -> ∞)
+    if (n <= 2) {
+      const passPct = n === 1 ? 85 : 88;
+      return {
+        tier: 1, id: 'warmup', label: 'AQUECIMENTO', stars: '★☆☆☆', color: '#39FF88',
+        scoreMult: 1.0, baseBounces: 4, previewLength: 265, previewBounces: 2,
+        passPct, minPct: n === 1 ? 36 : 26, maxPct: n === 1 ? 54 : 42,
+        allowHazards: false, allowMoving: false, blockStraight: n >= 2,
+        rulesText: `Meta ${passPct}% • 5 micro-bolinhas`
+      };
+    }
+    if (n <= 4) {
+      const passPct = n === 3 ? 91 : 93;
+      return {
+        tier: 2, id: 'tactical', label: 'TÁTICO', stars: '★★☆☆', color: '#00E5FF',
+        scoreMult: 1.3, baseBounces: 4, previewLength: 215, previewBounces: 1,
+        passPct, minPct: 18, maxPct: 29,
+        allowHazards: true, allowMoving: false, blockStraight: true,
+        rulesText: `Meta ${passPct}% • Minas ✕`
+      };
+    }
+    if (n <= 6) {
+      const passPct = n === 5 ? 95 : 97;
+      return {
+        tier: 3, id: 'danger', label: 'PERIGO', stars: '★★★☆', color: '#FFB800',
+        scoreMult: 1.6, baseBounces: 4, previewLength: 180, previewBounces: 1,
+        passPct, minPct: 11, maxPct: 20,
+        allowHazards: true, allowMoving: true, blockStraight: true,
+        rulesText: `Meta ${passPct}% • Escudo Móvel`
+      };
+    }
+    if (n <= 9) {
+      return {
+        tier: 4, id: 'veteran', label: 'VETERANO', stars: '★★★★', color: '#FF3D8B',
+        scoreMult: 2.0, baseBounces: 4, previewLength: 150, previewBounces: 0,
+        passPct: 99, minPct: 7, maxPct: 14,
+        allowHazards: true, allowMoving: true, blockStraight: true,
+        rulesText: 'Meta 99% • Mira curta • ✕'
+      };
+    }
+    return {
+      tier: 5, id: 'legend', label: 'LENDÁRIO', stars: '💀 MESTRE', color: '#B967FF',
+      scoreMult: 2.5, baseBounces: 4, previewLength: 130, previewBounces: 0,
+      passPct: 100, minPct: 5, maxPct: 11,
+      allowHazards: true, allowMoving: true, blockStraight: true,
+      rulesText: '100% Obrigatório • ×2.5 pts'
+    };
+  };
+
   UTS.RANKS = [
     { min: 0, title: 'Aprendiz de Faísca', badge: '✦' },
     { min: 1000, title: 'Arquiteto de Ricochete', badge: '◈' },

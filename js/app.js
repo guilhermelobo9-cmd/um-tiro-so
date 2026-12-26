@@ -39,6 +39,7 @@
     canvas: document.getElementById('arena-canvas'),
     metaTheme: document.getElementById('meta-theme-color'),
     modePill: document.getElementById('hud-mode-pill'),
+    diffPill: document.getElementById('hud-diff-pill'),
     stageTitle: document.getElementById('hud-stage-title'),
     subtitle: document.getElementById('hud-subtitle'),
     livesLbl: document.getElementById('lives-label'),
@@ -198,6 +199,17 @@
     }
 
     el.stageTitle.textContent = session.level.title;
+    if (el.diffPill) {
+      const t = session.level.tierInfo;
+      if (t && session.mode !== 'sandbox') {
+        el.diffPill.classList.remove('hidden');
+        const multTag = t.scoreMult > 1 ? ` ×${t.scoreMult}` : '';
+        el.diffPill.textContent = `${t.stars} ${t.label}${multTag}`;
+        el.diffPill.style.color = t.color;
+      } else {
+        el.diffPill.classList.add('hidden');
+      }
+    }
     const clearedNow = session.sim.totalCrystals - session.sim.remainingCrystals;
     el.targets.textContent = `${clearedNow}/${session.sim.totalCrystals}`;
     el.combo.textContent = `×${session.sim.combo}`;
@@ -222,7 +234,8 @@
     session.aimCancelling = false;
     el.btnTurbo.classList.add('hidden');
     el.btnTurbo.classList.remove('active');
-    el.subtitle.textContent = level.subtitle || 'Arraste na arena para mirar • Solte para disparar!';
+    const tierRules = level.tierInfo && session.mode !== 'sandbox' ? level.tierInfo.rulesText : (level.subtitle || 'Arraste na arena para mirar!');
+    el.subtitle.textContent = tierRules;
     renderer.clearFX();
     updateHUD();
   }
@@ -341,7 +354,19 @@
 
     // Mostra botão Turbo após 1.1s caso o jogador queira acelerar cascatas longas
     setTimeout(() => {
-      if (session.sim && session.sim.shotFired && !session.sim.finished) {
+      if (session.sim && !session.sim.shotFired) {
+      // Escudos móveis deslizam suavemente também durante a mira para exigir timing!
+      const tNow = performance.now() / 1000;
+      for (const e of session.sim.entities) {
+        if (e.type === 'bumper' && e.moveAmp) {
+          const off = Math.sin(tNow * (e.moveSpeed || 1.5) + (e.movePhase || 0)) * e.moveAmp;
+          e.x1 = e.baseX1 + off;
+          e.x2 = e.baseX2 + off;
+        }
+      }
+    }
+
+    if (session.sim && session.sim.shotFired && !session.sim.finished) {
         el.btnTurbo.classList.remove('hidden');
       }
     }, 1100);
@@ -462,9 +487,12 @@
       return;
     }
 
-    const roundPoints = cleared
-      ? 250 + sim.combo * 25 + session.stageNum * 20
-      : Math.round(pct * 0.9) + sim.combo * 8;
+    const tierMult = (session.level && session.level.tierInfo && session.level.tierInfo.scoreMult) || 1;
+    const roundPoints = Math.round(
+      (cleared
+        ? 250 + sim.combo * 25 + session.stageNum * 20
+        : Math.round(pct * 0.9) + sim.combo * 8) * tierMult
+    );
 
     if (cleared) {
       UTS.audio.playVictory();
@@ -563,7 +591,7 @@
     } else if (session.mode === 'demolition') {
       const reqPct = (session.level && session.level.passPct) || 90;
       const passedWave = cleared || pct >= reqPct;
-      const megaPoints = hitCount * 14 + sim.combo * 12 + (cleared ? 500 : passedWave ? 180 : 0);
+      const megaPoints = Math.round((hitCount * 14 + sim.combo * 12 + (cleared ? 500 : passedWave ? 180 : 0)) * tierMult);
 
       if (passedWave) {
         UTS.audio.playVictory();
@@ -1082,6 +1110,18 @@
 
     const pal = UTS.getPalette(save.themeId, save.colorblind);
     let slowMoInfo = null;
+
+    if (session.sim && !session.sim.shotFired) {
+      // Escudos móveis deslizam suavemente também durante a mira para exigir timing!
+      const tNow = performance.now() / 1000;
+      for (const e of session.sim.entities) {
+        if (e.type === 'bumper' && e.moveAmp) {
+          const off = Math.sin(tNow * (e.moveSpeed || 1.5) + (e.movePhase || 0)) * e.moveAmp;
+          e.x1 = e.baseX1 + off;
+          e.x2 = e.baseX2 + off;
+        }
+      }
+    }
 
     if (session.sim && session.sim.shotFired && !session.sim.finished) {
       if (session.hitStopTimer > 0) {
