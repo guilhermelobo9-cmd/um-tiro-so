@@ -192,6 +192,23 @@
       osc.stop(now + 0.15);
     }
 
+    playHazardZap() {
+      const ctx = this.ensure();
+      this.vibrate([18, 15, 18]);
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(58, now + 0.13);
+      g.gain.setValueAtTime(0.14, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    }
+
     playSlowMoCue() {
       const ctx = this.ensure();
       if (!ctx) return;

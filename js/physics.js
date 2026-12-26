@@ -108,15 +108,16 @@
       }
 
       const rSq = bomb.blastR * bomb.blastR;
-      const chainRSq = (bomb.blastR * 1.08) * (bomb.blastR * 1.08);
+      const chainRSq = (bomb.blastR * 1.03) * (bomb.blastR * 1.03);
 
       for (const e of this.entities) {
         if (!e.alive) continue;
         if (e.type === 'crystal') {
           const dx = e.x - bomb.x;
           const dy = e.y - bomb.y;
-          if (dx * dx + dy * dy <= (bomb.blastR + e.r * 0.65) ** 2) {
-            e.hp -= 2;
+          if (dx * dx + dy * dy <= (bomb.blastR + e.r * 0.45) ** 2) {
+            // Bomba tira 1 de blindagem (cristais 2-HP e 3-HP exigem múltiplos impactos!)
+            e.hp -= 1;
             if (e.hp <= 0) {
               e.alive = false;
               this.remainingCrystals--;
@@ -145,17 +146,16 @@
         }
       }
 
-      // Impulsiona orbes próximos para fora da onda de choque + +1 ricochete!
+      // Impulsiona orbes próximos para fora da onda de choque (sem dar ricochetes grátis!)
       for (const orb of this.orbs) {
         if (!orb.alive) continue;
         const dx = orb.x - bomb.x;
         const dy = orb.y - bomb.y;
         const dSq = dx * dx + dy * dy;
-        if (dSq < rSq * 1.4 && dSq > 1e-4) {
+        if (dSq < rSq * 1.25 && dSq > 1e-4) {
           const d = Math.sqrt(dSq);
           orb.vx = (dx / d) * ORB_SPEED;
           orb.vy = (dy / d) * ORB_SPEED;
-          orb.bouncesLeft = Math.min(11, orb.bouncesLeft + 1);
         }
       }
     }
@@ -306,11 +306,9 @@
                 if (e.hp <= 0) {
                   e.alive = false;
                   this.remainingCrystals--;
-                  // Recompensa de momentum: recupera fôlego durante grandes combos
-                  const refundEvery = this.isMega ? 9 : 5;
-                  const maxBounceCap = this.isMega ? 8 : 6;
-                  if (this.combo % refundEvery === 0) {
-                    orb.bouncesLeft = Math.min(maxBounceCap, orb.bouncesLeft + 1);
+                  // Sem ricochetes grátis na Campanha — cada tabela na parede conta de verdade!
+                  if (this.isMega && this.combo % 22 === 0) {
+                    orb.bouncesLeft = Math.min(5, orb.bouncesLeft + 1);
                   }
                   if (!this.headless) {
                     this.events.push({
@@ -342,6 +340,17 @@
             if (dist <= orb.r + e.r) {
               this.detonateBomb(e, 0);
             }
+          } else if (e.type === 'hazard') {
+            // Anulador Vermelho: destrói instantaneamente o orbe que encostar!
+            const dx = orb.x - e.x;
+            const dy = orb.y - e.y;
+            if (dx * dx + dy * dy <= (orb.r + e.r) ** 2) {
+              orb.alive = false;
+              if (!this.headless) {
+                this.events.push({ kind: 'hazard_zap', x: orb.x, y: orb.y });
+              }
+              break;
+            }
           } else if (e.type === 'portal') {
             if (e.charges <= 0 || orb.cooldowns[e.id]) continue;
             const dx = orb.x - e.x;
@@ -350,21 +359,20 @@
               e.charges -= 1;
               orb.cooldowns[e.id] = 0.24;
               const cdCopy = Object.assign({}, orb.cooldowns);
-              const maxPortalCap = this.isMega ? 8 : 6;
-              const freshBounces = Math.min(maxPortalCap, Math.max(orb.bouncesLeft, this.baseBounces - 1) + 1);
-              orb.bouncesLeft = freshBounces;
+              // Clones herdam apenas os ricochetes restantes do orbe original (sem resetar grátis!)
+              const inheritedBounces = Math.max(1, orb.bouncesLeft);
 
               if (e.mult === 3) {
-                const left = rotateVec(orb.vx, orb.vy, -0.25);
-                const right = rotateVec(orb.vx, orb.vy, 0.25);
-                spawnedThisTick.push({ x: orb.x, y: orb.y, vx: left.vx, vy: left.vy, b: freshBounces, cd: cdCopy });
-                spawnedThisTick.push({ x: orb.x, y: orb.y, vx: right.vx, vy: right.vy, b: freshBounces, cd: cdCopy });
+                const left = rotateVec(orb.vx, orb.vy, -0.22);
+                const right = rotateVec(orb.vx, orb.vy, 0.22);
+                spawnedThisTick.push({ x: orb.x, y: orb.y, vx: left.vx, vy: left.vy, b: inheritedBounces, cd: cdCopy });
+                spawnedThisTick.push({ x: orb.x, y: orb.y, vx: right.vx, vy: right.vy, b: inheritedBounces, cd: cdCopy });
               } else {
-                const left = rotateVec(orb.vx, orb.vy, -0.14);
-                const right = rotateVec(orb.vx, orb.vy, 0.14);
+                const left = rotateVec(orb.vx, orb.vy, -0.13);
+                const right = rotateVec(orb.vx, orb.vy, 0.13);
                 orb.vx = left.vx;
                 orb.vy = left.vy;
-                spawnedThisTick.push({ x: orb.x, y: orb.y, vx: right.vx, vy: right.vy, b: freshBounces, cd: cdCopy });
+                spawnedThisTick.push({ x: orb.x, y: orb.y, vx: right.vx, vy: right.vy, b: inheritedBounces, cd: cdCopy });
               }
 
               if (!this.headless) {
@@ -546,7 +554,7 @@
               bounced = true;
             }
           }
-        } else if (e.type === 'crystal' || e.type === 'bomb' || e.type === 'portal') {
+        } else if (e.type === 'crystal' || e.type === 'bomb' || e.type === 'portal' || e.type === 'hazard') {
           const dx = x - e.x;
           const dy = y - e.y;
           if (dx * dx + dy * dy <= (ORB_R + e.r) ** 2) {

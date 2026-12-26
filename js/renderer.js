@@ -209,27 +209,19 @@
         }
       }
 
-      // Se houver Dica de Ângulo ativa, desenha corredor guia luminoso
+      // Se houver Dica de Ângulo ativa, desenha apenas um leque aproximado (±8°) — sem entregar o grau exato!
       if (state.showHint && typeof state.solutionAngle === 'number' && !state.shotFired) {
         ctx.save();
         const ha = state.solutionAngle;
-        const pulse = 0.22 + 0.10 * Math.sin(this.clock * 5);
-        ctx.strokeStyle = pal.portal2;
+        const spread = 0.14; // ~8 graus para cada lado: exige mira humana real!
+        const pulse = 0.13 + 0.05 * Math.sin(this.clock * 4);
+        ctx.fillStyle = pal.portal2;
         ctx.globalAlpha = pulse;
-        ctx.lineWidth = 14;
-        ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(UTS.LAUNCHER_X, UTS.LAUNCHER_Y);
-        ctx.lineTo(UTS.LAUNCHER_X + Math.cos(ha) * 260, UTS.LAUNCHER_Y + Math.sin(ha) * 260);
-        ctx.stroke();
-
-        ctx.globalAlpha = 0.85;
-        ctx.lineWidth = 2;
-        ctx.setLineDash([6, 6]);
-        ctx.beginPath();
-        ctx.moveTo(UTS.LAUNCHER_X, UTS.LAUNCHER_Y);
-        ctx.lineTo(UTS.LAUNCHER_X + Math.cos(ha) * 270, UTS.LAUNCHER_Y + Math.sin(ha) * 270);
-        ctx.stroke();
+        ctx.arc(UTS.LAUNCHER_X, UTS.LAUNCHER_Y, 220, ha - spread, ha + spread);
+        ctx.closePath();
+        ctx.fill();
         ctx.restore();
       }
 
@@ -457,6 +449,29 @@
           ctx.textBaseline = 'middle';
           ctx.fillStyle = pal.ink;
           ctx.fillText(`+${e.bonus || 2}`, e.x, e.y + 0.5);
+          ctx.restore();
+        } else if (e.type === 'hazard') {
+          const col = pal.hazard || '#FF1744';
+          ctx.save();
+          // Anel dentado giratório ameaçador (Destruidor de Orbes!)
+          ctx.fillStyle = '#09070C';
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.4;
+          drawStar(ctx, e.x, e.y, e.r * 1.12, e.r * 0.78, 10, -this.clock * 1.4);
+          ctx.fill();
+          ctx.stroke();
+
+          // Cruz '✕' interna de alto contraste (leitura imediata inclusive p/ daltônicos)
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.4;
+          ctx.lineCap = 'round';
+          const cr = e.r * 0.36;
+          ctx.beginPath();
+          ctx.moveTo(e.x - cr, e.y - cr);
+          ctx.lineTo(e.x + cr, e.y + cr);
+          ctx.moveTo(e.x + cr, e.y - cr);
+          ctx.lineTo(e.x - cr, e.y + cr);
+          ctx.stroke();
           ctx.restore();
         } else if (e.type === 'bomb' && e.alive !== false) {
           ctx.save();

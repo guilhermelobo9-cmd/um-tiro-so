@@ -104,6 +104,7 @@
     score: 0,
     maxComboSession: 0,
     reviveUsedThisStage: false,
+    hintsLeft: 1,
     showHint: false,
 
     dailyPack: null,
@@ -199,6 +200,13 @@
     el.combo.textContent = `×${session.sim.combo}`;
     el.score.textContent = String(session.score);
     el.btnFire.disabled = session.sim.shotFired;
+    if (el.btnHint) {
+      el.btnHint.textContent = session.mode === 'sandbox'
+        ? '💡 Livre'
+        : session.showHint
+          ? '💡 Zona Ativa'
+          : `💡 Dica (${session.hintsLeft})`;
+    }
   }
 
   function loadLevelIntoSession(level) {
@@ -222,6 +230,7 @@
     session.lives = UTS.MAX_LIVES;
     session.score = 0;
     session.maxComboSession = 0;
+    session.hintsLeft = 1;
     session.showHint = false;
     session.reviveUsedThisStage = false;
     el.sandboxToolbar.classList.add('hidden');
@@ -236,6 +245,7 @@
     session.lives = UTS.MAX_LIVES;
     session.score = 0;
     session.maxComboSession = 0;
+    session.hintsLeft = 1;
     session.showHint = false;
     session.reviveUsedThisStage = false;
     el.sandboxToolbar.classList.add('hidden');
@@ -251,6 +261,7 @@
     session.dailyResults = [];
     session.score = 0;
     session.maxComboSession = 0;
+    session.hintsLeft = 1;
     session.showHint = false;
     el.sandboxToolbar.classList.add('hidden');
     el.modalHome.classList.add('hidden');
@@ -355,8 +366,13 @@
         }
       } else if (ev.kind === 'boost') {
         renderer.spawnShockwave(ev.x, ev.y, 36, pal.boost, true);
-        renderer.spawnFloatText(ev.x, ev.y - 12, `+${ev.bonus} RICOCHETES`, pal.boost, false);
+        renderer.spawnFloatText(ev.x, ev.y - 12, `+${ev.bonus} RICOCHETE`, pal.boost, false);
         UTS.audio.playBoost();
+      } else if (ev.kind === 'hazard_zap') {
+        const hCol = pal.hazard || '#FF1744';
+        renderer.spawnBurst(ev.x, ev.y, hCol, 12, 165, pal.photophobia);
+        renderer.spawnFloatText(ev.x, ev.y - 12, '✕ ANULADO!', hCol, false);
+        UTS.audio.playHazardZap();
       } else if (ev.kind === 'wall' || ev.kind === 'bumper') {
         UTS.audio.playWallBounce();
       }
@@ -542,9 +558,12 @@
         el.resPoints.textContent = '+0';
 
         if (session.lives > 0) {
-          el.resKicker.textContent = `${hitCount}/${total} DESTRUÍDOS (META: ${UTS.MEGA_PASS_PCT}%)`;
+          const remBlocks = sim.remainingCrystals;
+          el.resKicker.textContent = remBlocks <= 3
+            ? `QUASE!! SOBRARAM SÓ ${remBlocks} DE ${total}!`
+            : `FALTARAM ${remBlocks} BLOCOS (EXIGE 100%!)`;
           el.resTitle.textContent = `${pct}%`;
-          el.resDesc.textContent = `Faltou destruir mais ${Math.ceil(total * (UTS.MEGA_PASS_PCT / 100)) - hitCount} blocos para avançar.`;
+          el.resDesc.textContent = `Na Demolição Total nenhum bloco pode sobreviver! Restam ${session.lives} ${session.lives === 1 ? 'vida' : 'vidas'}.`;
           el.btnResNext.textContent = 'TENTAR DE NOVO ↺';
           el.btnResNext.onclick = () => {
             el.modalResult.classList.add('hidden');
@@ -768,6 +787,8 @@
       ent = { id, type: 'portal', x, y, r: 21, mult: 3, charges: 3, maxCharges: 3 };
     } else if (session.sandboxTool === 'vortex') {
       ent = { id, type: 'vortex', x, y, r: 18, pullR: 96, strength: 780, spin: 1 };
+    } else if (session.sandboxTool === 'hazard') {
+      ent = { id, type: 'hazard', x, y, r: 14 };
     }
     if (ent) {
       session.sim.entities.push(ent);
@@ -844,12 +865,17 @@
       return;
     }
     if (session.showHint) {
-      session.aimAngle = session.level.solutionAngle;
-      showToast('Mira alinhada ao corredor vencedor!');
+      showToast('A zona aproximada já está visível — ache o grau exato!');
       return;
     }
-    await runRewardedPlacement('Dica de Ângulo');
+    if (session.hintsLeft <= 0) {
+      showToast('Sem dicas restantes nesta partida!');
+      return;
+    }
+    await runRewardedPlacement('Zona de Dica');
+    session.hintsLeft -= 1;
     session.showHint = true;
+    updateHUD();
   };
 
   el.btnTurbo.onclick = () => {
@@ -1000,9 +1026,13 @@
       ? UTS.computeAimPreview(
           session.sim.entities,
           session.aimAngle,
-          430,
-          session.level ? session.level.previewBounces : 2
+          session.level && session.level.previewLength ? session.level.previewLength : 210,
+          session.level && typeof session.level.previewBounces === 'number' ? session.level.previewBounces : 1
         )
+      : null;
+
+    const fuzzyHintAngle = session.level && typeof session.level.solutionAngle === 'number'
+      ? session.level.solutionAngle + (session.level.hintOffset || 0)
       : null;
 
     renderer.render({
@@ -1015,7 +1045,7 @@
       aimPoints,
       aimCancelling: session.aimCancelling,
       showHint: session.showHint,
-      solutionAngle: session.level ? session.level.solutionAngle : null,
+      solutionAngle: fuzzyHintAngle,
       slowMoTarget: slowMoInfo ? slowMoInfo.target : null
     });
 

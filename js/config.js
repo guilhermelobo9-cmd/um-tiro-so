@@ -9,11 +9,11 @@
   UTS.LAUNCHER_Y = 520;
   UTS.DAILY_ROUNDS = 5;
   UTS.MAX_LIVES = 3;
-  UTS.BASE_BOUNCES = 4;
-  UTS.MAX_ORBS = 30;
-  UTS.MEGA_BASE_BOUNCES = 6;
-  UTS.MEGA_MAX_ORBS = 44;
-  UTS.MEGA_PASS_PCT = 90;
+  UTS.BASE_BOUNCES = 3;
+  UTS.MAX_ORBS = 28;
+  UTS.MEGA_BASE_BOUNCES = 5;
+  UTS.MEGA_MAX_ORBS = 38;
+  UTS.MEGA_PASS_PCT = 100;
 
   // IDs Google AdMob (modo de teste seguro por padrão; pronto p/ Play Store)
   UTS.ADMOB = {
@@ -53,7 +53,8 @@
       vortex: '#7C5CFF',
       bumper: '#3B4D80',
       bumperEdge: '#7391E0',
-      boost: '#FFE600'
+      boost: '#FFE600',
+      hazard: '#FF1744'
     },
     {
       id: 'ceramic',
@@ -83,7 +84,8 @@
       vortex: '#3B5BDB',
       bumper: '#D8CBB8',
       bumperEdge: '#7C6A56',
-      boost: '#C79200'
+      boost: '#C79200',
+      hazard: '#B81D24'
     },
     {
       id: 'fotofobia',
@@ -113,7 +115,8 @@
       vortex: '#6A83A8',
       bumper: '#2B2722',
       bumperEdge: '#595045',
-      boost: '#BFA054'
+      boost: '#BFA054',
+      hazard: '#A8423B'
     },
     {
       id: 'sunset',
@@ -145,7 +148,8 @@
       vortex: '#9B5DE5',
       bumper: '#3D1E47',
       bumperEdge: '#9E528E',
-      boost: '#FFE066'
+      boost: '#FFE066',
+      hazard: '#FF2A54'
     }
   ];
 
