@@ -1,0 +1,641 @@
+// Renderizador HiDPI 60fps com partículas, ondas de choque, câmera lenta dramática e acessibilidade (Fotofobia + Daltônico)
+(() => {
+  const UTS = (window.UmTiroSo = window.UmTiroSo || {});
+
+  function drawRegularPolygon(ctx, x, y, r, sides, rotation = 0) {
+    ctx.beginPath();
+    for (let i = 0; i < sides; i++) {
+      const a = rotation + (i / sides) * Math.PI * 2;
+      const px = x + Math.cos(a) * r;
+      const py = y + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  function drawStar(ctx, x, y, outerR, innerR, points, rotation = 0) {
+    ctx.beginPath();
+    const total = points * 2;
+    for (let i = 0; i < total; i++) {
+      const rad = i % 2 === 0 ? outerR : innerR;
+      const a = rotation + (i / total) * Math.PI * 2;
+      const px = x + Math.cos(a) * rad;
+      const py = y + Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  class ArenaRenderer {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      this.scale = 1;
+      this.offsetX = 0;
+      this.offsetY = 0;
+
+      this.particles = [];
+      this.shockwaves = [];
+      this.floatTexts = [];
+      this.shakeTime = 0;
+      this.shakeMag = 0;
+      this.clock = 0;
+      this.slowMoAlpha = 0;
+      this.resize();
+    }
+
+    resize() {
+      const rect = this.canvas.getBoundingClientRect();
+      const cw = Math.max(260, rect.width || 360);
+      const ch = Math.max(380, rect.height || 560);
+      this.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      this.canvas.width = Math.round(cw * this.dpr);
+      this.canvas.height = Math.round(ch * this.dpr);
+
+      const pad = 10;
+      const sx = (cw - pad * 2) / UTS.ARENA_W;
+      const sy = (ch - pad * 2) / UTS.ARENA_H;
+      this.scale = Math.min(sx, sy);
+      this.offsetX = (cw - UTS.ARENA_W * this.scale) * 0.5;
+      this.offsetY = (ch - UTS.ARENA_H * this.scale) * 0.5;
+    }
+
+    // Converte coordenadas de tela (clientX, clientY) para coordenadas lógicas da arena (360x560)
+    clientToArena(clientX, clientY) {
+      const rect = this.canvas.getBoundingClientRect();
+      const lx = (clientX - rect.left - this.offsetX) / this.scale;
+      const ly = (clientY - rect.top - this.offsetY) / this.scale;
+      return { x: lx, y: ly };
+    }
+
+    clearFX() {
+      this.particles = [];
+      this.shockwaves = [];
+      this.floatTexts = [];
+      this.shakeTime = 0;
+      this.slowMoAlpha = 0;
+    }
+
+    spawnBurst(x, y, color, count = 12, speed = 150, photophobia = false) {
+      const n = photophobia ? Math.ceil(count * 0.55) : count;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+        const sp = speed * (0.45 + Math.random() * 0.75);
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          size: 2.5 + Math.random() * 3.5,
+          rot: Math.random() * Math.PI,
+          vrot: (Math.random() - 0.5) * 9,
+          life: 1,
+          decay: 1.9 + Math.random() * 1.1,
+          color
+        });
+      }
+    }
+
+    spawnShockwave(x, y, maxR, color, photophobia = false) {
+      this.shockwaves.push({
+        x,
+        y,
+        r: 10,
+        maxR,
+        life: 1,
+        color
+      });
+      if (!photophobia) {
+        this.shakeTime = 0.16;
+        this.shakeMag = 4.5;
+      }
+    }
+
+    spawnFloatText(x, y, text, color, big = false) {
+      this.floatTexts.push({
+        x: Math.max(44, Math.min(UTS.ARENA_W - 44, x)),
+        y,
+        text,
+        color,
+        big,
+        life: 1
+      });
+    }
+
+    updateFX(dt) {
+      this.clock += dt;
+      if (this.shakeTime > 0) {
+        this.shakeTime = Math.max(0, this.shakeTime - dt);
+      }
+
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 220 * dt;
+        p.vx *= 0.96;
+        p.rot += p.vrot * dt;
+        p.life -= p.decay * dt;
+        if (p.life <= 0) this.particles.splice(i, 1);
+      }
+
+      for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+        const sw = this.shockwaves[i];
+        sw.life -= dt * 3.2;
+        sw.r = sw.maxR * (1 - Math.pow(Math.max(0, sw.life), 2));
+        if (sw.life <= 0) this.shockwaves.splice(i, 1);
+      }
+
+      for (let i = this.floatTexts.length - 1; i >= 0; i--) {
+        const ft = this.floatTexts[i];
+        ft.y -= 34 * dt;
+        ft.life -= dt * 1.35;
+        if (ft.life <= 0) this.floatTexts.splice(i, 1);
+      }
+    }
+
+    render(state) {
+      const ctx = this.ctx;
+      const pal = state.palette;
+      const cw = this.canvas.width / this.dpr;
+      const ch = this.canvas.height / this.dpr;
+
+      ctx.save();
+      ctx.scale(this.dpr, this.dpr);
+
+      // Fundo externo suave
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, ch);
+      bgGrad.addColorStop(0, pal.bgTop);
+      bgGrad.addColorStop(1, pal.bgBottom);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, cw, ch);
+
+      // Transformação para espaço lógico 360x560 + tremor de impacto (desativado em Fotofobia)
+      let sx = 0;
+      let sy = 0;
+      if (this.shakeTime > 0 && !pal.photophobia) {
+        const k = (this.shakeTime / 0.16) * this.shakeMag;
+        sx = (Math.random() * 2 - 1) * k;
+        sy = (Math.random() * 2 - 1) * k;
+      }
+
+      ctx.translate(this.offsetX + sx, this.offsetY + sy);
+      ctx.scale(this.scale, this.scale);
+
+      // Quadro da Arena (360 x 560)
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(0, 0, UTS.ARENA_W, UTS.ARENA_H, 18);
+      ctx.fillStyle = pal.arenaBg;
+      ctx.fill();
+      ctx.clip();
+
+      // Matriz de pontos sutil
+      ctx.fillStyle = pal.gridDot;
+      for (let gx = 24; gx < UTS.ARENA_W; gx += 26) {
+        for (let gy = 24; gy < UTS.ARENA_H - 36; gy += 26) {
+          ctx.fillRect(gx - 1, gy - 1, 2, 2);
+        }
+      }
+
+      // Se houver Dica de Ângulo ativa, desenha corredor guia luminoso
+      if (state.showHint && typeof state.solutionAngle === 'number' && !state.shotFired) {
+        ctx.save();
+        const ha = state.solutionAngle;
+        const pulse = 0.22 + 0.10 * Math.sin(this.clock * 5);
+        ctx.strokeStyle = pal.portal2;
+        ctx.globalAlpha = pulse;
+        ctx.lineWidth = 14;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(UTS.LAUNCHER_X, UTS.LAUNCHER_Y);
+        ctx.lineTo(UTS.LAUNCHER_X + Math.cos(ha) * 260, UTS.LAUNCHER_Y + Math.sin(ha) * 260);
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(UTS.LAUNCHER_X, UTS.LAUNCHER_Y);
+        ctx.lineTo(UTS.LAUNCHER_X + Math.cos(ha) * 270, UTS.LAUNCHER_Y + Math.sin(ha) * 270);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Entidades do tabuleiro
+      const entities = state.entities || [];
+      this.drawEntities(ctx, entities, pal, state.colorblind);
+
+      // Vinheta de Câmera Lenta Dramática no último cristal!
+      if (state.slowMoTarget) {
+        this.slowMoAlpha = Math.min(1, this.slowMoAlpha + 0.12);
+      } else {
+        this.slowMoAlpha = Math.max(0, this.slowMoAlpha - 0.12);
+      }
+      if (this.slowMoAlpha > 0.01 && state.slowMoTarget) {
+        const tgt = state.slowMoTarget;
+        ctx.save();
+        ctx.strokeStyle = pal.accent;
+        ctx.globalAlpha = 0.75 * this.slowMoAlpha;
+        ctx.lineWidth = 2;
+        const ringR = tgt.r + 10 + Math.sin(this.clock * 16) * 3;
+        ctx.beginPath();
+        ctx.arc(tgt.x, tgt.y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Linha de mira laser pontilhada (quando preparando o tiro)
+      if (!state.shotFired && state.aimPoints && state.aimPoints.length > 1) {
+        this.drawAimLaser(ctx, state.aimPoints, pal, state.aimCancelling);
+      }
+
+      // Canhão / Lançador na base
+      this.drawLauncher(ctx, state.aimAngle, pal, !state.shotFired);
+
+      // Ondas de choque
+      for (const sw of this.shockwaves) {
+        ctx.save();
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = Math.max(0, sw.life * (pal.photophobia ? 0.55 : 0.85));
+        ctx.lineWidth = 3.5 * sw.life + 1;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Orbes ativos e trilhas
+      if (state.orbs) {
+        this.drawOrbs(ctx, state.orbs, pal);
+      }
+
+      // Estilhaços de cristal
+      for (const p of this.particles) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.beginPath();
+        ctx.moveTo(-p.size, -p.size * 0.6);
+        ctx.lineTo(p.size, 0);
+        ctx.lineTo(-p.size * 0.4, p.size);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Textos flutuantes de combo / eventos
+      for (const ft of this.floatTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, ft.life * 1.3));
+        ctx.font = `${ft.big ? '800 16px' : '700 12.5px'} system-ui, -apple-system, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+
+      // Indicador de cancelamento se o dedo desceu até a borda inferior
+      if (state.aimCancelling && !state.shotFired) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(60, UTS.ARENA_H - 76, 240, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '700 11.5px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Solte aqui para cancelar o disparo', 180, UTS.ARENA_H - 62);
+        ctx.restore();
+      }
+
+      ctx.restore(); // Fim do clip da arena
+
+      // Borda da arena
+      ctx.beginPath();
+      ctx.roundRect(0, 0, UTS.ARENA_W, UTS.ARENA_H, 18);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = pal.arenaBorder;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    drawEntities(ctx, entities, pal, colorblind) {
+      // 1º passe: raios de ação sutis (bombas e vórtices) para leitura estratégica clara
+      for (const e of entities) {
+        if (e.type === 'bomb' && e.alive !== false) {
+          ctx.save();
+          ctx.strokeStyle = pal.bomb;
+          ctx.globalAlpha = pal.photophobia ? 0.16 : 0.22;
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([4, 5]);
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.blastR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        } else if (e.type === 'vortex') {
+          ctx.save();
+          const spin = e.spin || 1;
+          ctx.strokeStyle = pal.vortex;
+          ctx.globalAlpha = 0.17;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.pullR || 92, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Braços espirais animados
+          ctx.globalAlpha = 0.48;
+          ctx.lineWidth = 2;
+          for (let arm = 0; arm < 3; arm++) {
+            const baseA = this.clock * 2.4 * spin + (arm * Math.PI * 2) / 3;
+            ctx.beginPath();
+            for (let t = 0; t <= 1; t += 0.1) {
+              const rad = 5 + t * 22;
+              const ang = baseA + t * 2.1 * spin;
+              const px = e.x + Math.cos(ang) * rad;
+              const py = e.y + Math.sin(ang) * rad;
+              if (t === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+          }
+          ctx.fillStyle = pal.vortex;
+          ctx.globalAlpha = 0.9;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // 2º passe: rebatedores, portais, cápsulas, bombas e cristais
+      for (const e of entities) {
+        if (e.type === 'bumper') {
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = pal.bumperEdge;
+          ctx.lineWidth = (e.r || 8) * 2;
+          ctx.beginPath();
+          ctx.moveTo(e.x1, e.y1);
+          ctx.lineTo(e.x2, e.y2);
+          ctx.stroke();
+
+          ctx.strokeStyle = pal.bumper;
+          ctx.lineWidth = Math.max(2, (e.r || 8) * 2 - 3.5);
+          ctx.beginPath();
+          ctx.moveTo(e.x1, e.y1);
+          ctx.lineTo(e.x2, e.y2);
+          ctx.stroke();
+          ctx.restore();
+        } else if (e.type === 'portal') {
+          const active = e.charges > 0;
+          const col = e.mult === 3 ? pal.portal3 : pal.portal2;
+          ctx.save();
+          ctx.globalAlpha = active ? 1 : 0.22;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 3;
+
+          // Dois arcos giratórios
+          const rot = this.clock * (e.mult === 3 ? 2.6 : 1.8);
+          for (let k = 0; k < 2; k++) {
+            ctx.beginPath();
+            ctx.arc(e.x, e.y, e.r, rot + k * Math.PI, rot + k * Math.PI + Math.PI * 0.72);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = col;
+          ctx.globalAlpha = active ? 0.14 : 0.04;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.r - 2, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.globalAlpha = active ? 1 : 0.35;
+          ctx.fillStyle = pal.ink;
+          ctx.font = '800 12.5px system-ui, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`×${e.mult}`, e.x, e.y);
+
+          // Pontos de carga restantes
+          if ((e.maxCharges || 1) > 1 && active) {
+            for (let c = 0; c < e.charges; c++) {
+              const cx = e.x - ((e.charges - 1) * 4) + c * 8;
+              ctx.fillStyle = col;
+              ctx.beginPath();
+              ctx.arc(cx, e.y + e.r + 5, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+        } else if (e.type === 'boost' && e.alive !== false) {
+          ctx.save();
+          ctx.strokeStyle = pal.boost;
+          ctx.fillStyle = pal.boost;
+          ctx.lineWidth = 2;
+          ctx.globalAlpha = 0.2;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 0.95;
+          ctx.stroke();
+          ctx.font = '800 10.5px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = pal.ink;
+          ctx.fillText(`+${e.bonus || 2}`, e.x, e.y + 0.5);
+          ctx.restore();
+        } else if (e.type === 'bomb' && e.alive !== false) {
+          ctx.save();
+          const pulse = 1 + Math.sin(this.clock * 6) * 0.05;
+          ctx.fillStyle = pal.bomb;
+          drawStar(ctx, e.x, e.y, e.r * pulse, e.r * 0.58 * pulse, 8, this.clock * 0.7);
+          ctx.fill();
+
+          ctx.fillStyle = pal.arenaBg;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = pal.bomb;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (e.type === 'crystal' && e.alive !== false) {
+          const hp = e.hp || 1;
+          const col = hp >= 3 ? pal.crystal3 : hp === 2 ? pal.crystal2 : pal.crystal1;
+          ctx.save();
+
+          // Forma geométrica distinta por nível de HP (acessibilidade universal + Modo Daltônico!)
+          ctx.fillStyle = col;
+          ctx.globalAlpha = pal.photophobia ? 0.85 : 0.92;
+          if (hp === 1) {
+            drawRegularPolygon(ctx, e.x, e.y, e.r, 8, Math.PI / 8);
+          } else if (hp === 2) {
+            drawRegularPolygon(ctx, e.x, e.y, e.r * 1.06, 4, 0); // Losango
+          } else {
+            drawRegularPolygon(ctx, e.x, e.y, e.r * 1.06, 6, Math.PI / 6); // Hexágono pesado
+          }
+          ctx.fill();
+
+          // Faceta interna luminosa
+          ctx.strokeStyle = pal.arenaBg;
+          ctx.globalAlpha = 0.45;
+          ctx.lineWidth = 1.6;
+          if (hp === 1) {
+            ctx.beginPath();
+            ctx.arc(e.x, e.y, e.r * 0.52, 0, Math.PI * 2);
+            ctx.stroke();
+          } else {
+            drawRegularPolygon(ctx, e.x, e.y, e.r * 0.64, hp === 2 ? 4 : 6, hp === 2 ? 0 : Math.PI / 6);
+            ctx.stroke();
+          }
+
+          // Número de impactos restantes para HP >= 2 (ou todos se Modo Daltônico)
+          if (hp >= 2 || colorblind) {
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = pal.dark ? '#0B0E1A' : '#FFFFFF';
+            ctx.font = '800 11px system-ui, -apple-system, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(hp), e.x, e.y + 0.5);
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    drawAimLaser(ctx, pts, pal, cancelling) {
+      ctx.save();
+      ctx.strokeStyle = cancelling ? pal.muted : pal.accent;
+      ctx.globalAlpha = cancelling ? 0.25 : 0.78;
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([5, 6]);
+      ctx.lineDashOffset = -this.clock * 38;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(pts[i].x, pts[i].y);
+      }
+      ctx.stroke();
+
+      // Retícula no ponto final da mira
+      const last = pts[pts.length - 1];
+      if (!cancelling && last) {
+        ctx.setLineDash([]);
+        ctx.fillStyle = pal.accent;
+        ctx.globalAlpha = 0.9;
+        ctx.beginPath();
+        ctx.arc(last.x, last.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(last.x, last.y, 9 + Math.sin(this.clock * 8) * 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    drawLauncher(ctx, angle, pal, ready) {
+      const x = UTS.LAUNCHER_X;
+      const y = UTS.LAUNCHER_Y;
+      ctx.save();
+
+      // Trilho base sutil
+      ctx.strokeStyle = pal.arenaBorder;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(64, y + 18);
+      ctx.lineTo(296, y + 18);
+      ctx.stroke();
+
+      // Torre direcional
+      ctx.translate(x, y);
+      ctx.rotate(angle + Math.PI / 2);
+
+      ctx.fillStyle = pal.bumperEdge;
+      ctx.beginPath();
+      ctx.roundRect(-8, -24, 16, 24, 5);
+      ctx.fill();
+
+      ctx.restore();
+
+      // Base circular + núcleo carregado
+      ctx.save();
+      ctx.fillStyle = pal.arenaBg;
+      ctx.strokeStyle = ready ? pal.accent : pal.muted;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (ready) {
+        ctx.fillStyle = pal.orb;
+        ctx.beginPath();
+        ctx.arc(x, y, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    drawOrbs(ctx, orbs, pal) {
+      for (const orb of orbs) {
+        if (!orb.alive) continue;
+
+        // Trilha luminosa
+        if (orb.trail && orb.trail.length > 1) {
+          ctx.save();
+          ctx.lineCap = 'round';
+          for (let i = 1; i < orb.trail.length; i++) {
+            const t = i / orb.trail.length;
+            ctx.strokeStyle = pal.orbGlow;
+            ctx.globalAlpha = t * (pal.photophobia ? 0.28 : 0.48);
+            ctx.lineWidth = orb.r * 1.45 * t;
+            ctx.beginPath();
+            ctx.moveTo(orb.trail[i - 1].x, orb.trail[i - 1].y);
+            ctx.lineTo(orb.trail[i].x, orb.trail[i].y);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Halo + Corpo do Orbe
+        ctx.save();
+        if (!pal.photophobia) {
+          ctx.fillStyle = pal.orbGlow;
+          ctx.globalAlpha = 0.28;
+          ctx.beginPath();
+          ctx.arc(orb.x, orb.y, orb.r * 1.65, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = pal.orb;
+        ctx.beginPath();
+        ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Anel indicando quando está no último ricochete (0 restantes!)
+        if (orb.bouncesLeft === 0) {
+          ctx.strokeStyle = pal.bomb;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(orb.x, orb.y, orb.r + 2.5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  UTS.ArenaRenderer = ArenaRenderer;
+})();

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Exportar Assets Play Store — Um Tiro Só</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0B0E1A; color: #F4F7FF; padding: 28px; max-width: 1100px; margin: 0 auto; }
+    h1 { margin-top: 0; }
+    .block { background: #141B33; border: 1px solid #26335E; border-radius: 16px; padding: 20px; margin-bottom: 24px; }
+    canvas { max-width: 100%; height: auto; border-radius: 12px; border: 1px solid #26335E; display: block; margin: 12px 0; }
+    button { background: #00E5FF; color: #08101E; font-weight: 800; border: none; padding: 11px 18px; border-radius: 10px; cursor: pointer; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h1>Assets Oficiais Google Play Store — Um Tiro Só</h1>
+
+  <div class="block">
+    <h2>1. Ícone Oficial (512 × 512 PNG)</h2>
+    <canvas id="c-icon" width="512" height="512"></canvas>
+    <button onclick="downloadCanvas('c-icon', 'playstore-icon-512.png')">Baixar playstore-icon-512.png</button>
+  </div>
+
+  <div class="block">
+    <h2>2. Recurso Gráfico / Banner (1024 × 500 PNG)</h2>
+    <canvas id="c-banner" width="1024" height="500"></canvas>
+    <button onclick="downloadCanvas('c-banner', 'feature-graphic-1024x500.png')">Baixar feature-graphic-1024x500.png</button>
+  </div>
+
+  <script>
+    function drawIcon() {
+      const c = document.getElementById('c-icon');
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 512);
+      g.addColorStop(0, '#101733');
+      g.addColorStop(1, '#070A16');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Ondas
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.16)';
+      ctx.lineWidth = 6;
+      ctx.setLineDash([14, 16]);
+      ctx.beginPath();
+      ctx.arc(256, 230, 152, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 3 feixes
+      const beams = [
+        { x: 256, y: 92, col: '#00E5FF', w: 14 },
+        { x: 126, y: 126, col: '#39FF88', w: 12 },
+        { x: 386, y: 126, col: '#FF3D8B', w: 12 }
+      ];
+      ctx.lineCap = 'round';
+      for (const b of beams) {
+        ctx.strokeStyle = b.col;
+        ctx.lineWidth = b.w;
+        ctx.beginPath();
+        ctx.moveTo(256, 260);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+
+      // Feixe base
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 14;
+      ctx.setLineDash([12, 16]);
+      ctx.beginPath();
+      ctx.moveTo(256, 430);
+      ctx.lineTo(256, 274);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Portal x3
+      ctx.fillStyle = '#101733';
+      ctx.strokeStyle = '#00E5FF';
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(256, 260, 58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#F4F7FF';
+      ctx.font = '900 42px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('×3', 256, 262);
+
+      // Orbe
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#00E5FF';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(256, 430, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function drawBanner() {
+      const c = document.getElementById('c-banner');
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 1024, 500);
+      g.addColorStop(0, '#0C1226');
+      g.addColorStop(1, '#1A0F2E');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 1024, 500);
+
+      // Ondas à direita
+      for (let i = 1; i <= 4; i++) {
+        ctx.strokeStyle = `rgba(0, 229, 255, ${0.24 - i * 0.045})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(826, 250, i * 56, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Feixes ilustrativos à direita
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#00E5FF';
+      ctx.beginPath(); ctx.moveTo(712, 386); ctx.lineTo(826, 250); ctx.lineTo(936, 112); ctx.stroke();
+      ctx.strokeStyle = '#39FF88';
+      ctx.beginPath(); ctx.moveTo(826, 250); ctx.lineTo(736, 108); ctx.stroke();
+      ctx.strokeStyle = '#FF3D8B';
+      ctx.beginPath(); ctx.moveTo(826, 250); ctx.lineTo(966, 250); ctx.stroke();
+
+      ctx.fillStyle = '#101733';
+      ctx.strokeStyle = '#B967FF';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(826, 250, 44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 32px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('×3', 826, 252);
+
+      // Texto editorial à esquerda
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#00E5FF';
+      ctx.font = '800 21px system-ui, sans-serif';
+      ctx.fillText('REAÇÃO EM CADEIA • FÍSICA + ASMR', 64, 148);
+
+      ctx.fillStyle = '#F4F7FF';
+      ctx.font = '900 82px system-ui, sans-serif';
+      ctx.fillText('UM TIRO SÓ', 60, 240);
+
+      ctx.fillStyle = '#B8C5E6';
+      ctx.font = '600 27px system-ui, sans-serif';
+      ctx.fillText('1 disparo. Portais ×3. Limpeza 100%.', 64, 308);
+
+      ctx.fillStyle = '#39FF88';
+      ctx.font = '800 19px system-ui, sans-serif';
+      ctx.fillText('CAMPANHA  •  DESAFIO DIÁRIO  •  MODO FOTOFOBIA', 64, 376);
+    }
+
+    function downloadCanvas(id, filename) {
+      const c = document.getElementById(id);
+      c.toBlob((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      }, 'image/png');
+    }
+
+    drawIcon();
+    drawBanner();
+  </script>
+</body>
+</html>

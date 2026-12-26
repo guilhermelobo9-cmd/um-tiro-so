@@ -1,0 +1,206 @@
+// Configurações globais, paletas acessíveis (incluindo Fotofobia e Daltônico), ranks e constantes — Um Tiro Só
+(() => {
+  const UTS = (window.UmTiroSo = window.UmTiroSo || {});
+
+  UTS.GAME_VERSION = '1.0.0';
+  UTS.ARENA_W = 360;
+  UTS.ARENA_H = 560;
+  UTS.LAUNCHER_X = 180;
+  UTS.LAUNCHER_Y = 520;
+  UTS.DAILY_ROUNDS = 5;
+  UTS.MAX_LIVES = 3;
+  UTS.BASE_BOUNCES = 4;
+  UTS.MAX_ORBS = 30;
+
+  // IDs Google AdMob (modo de teste seguro por padrão; pronto p/ Play Store)
+  UTS.ADMOB = {
+    IS_TESTING: true,
+    APP_ID: 'ca-app-pub-3940256099942544~3347511713',
+    REWARDED_EXTRA_LIFE_ID: 'ca-app-pub-3940256099942544/5224354917',
+    REWARDED_HINT_ID: 'ca-app-pub-3940256099942544/5224354917'
+  };
+
+  // 4 temas visuais completos — incluindo Modo Fotofobia (baixo brilho, zero flash)
+  UTS.THEMES = [
+    {
+      id: 'neon',
+      name: 'Arcade Prisma',
+      tagline: 'Contraste profundo e trilhas luminosas',
+      dark: true,
+      photophobia: false,
+      metaColor: '#0B0E1A',
+      bgTop: '#0D1224',
+      bgBottom: '#080B16',
+      arenaBg: '#10162B',
+      arenaBorder: '#26335E',
+      gridDot: 'rgba(130, 160, 255, 0.10)',
+      ink: '#F4F7FF',
+      muted: '#94A3C8',
+      panel: 'rgba(20, 27, 51, 0.88)',
+      accent: '#00E5FF',
+      accent2: '#FF3D8B',
+      orb: '#FFFFFF',
+      orbGlow: '#00E5FF',
+      crystal1: '#00E5FF',
+      crystal2: '#FFB800',
+      crystal3: '#FF3D8B',
+      portal2: '#39FF88',
+      portal3: '#B967FF',
+      bomb: '#FF4D4D',
+      vortex: '#7C5CFF',
+      bumper: '#3B4D80',
+      bumperEdge: '#7391E0',
+      boost: '#FFE600'
+    },
+    {
+      id: 'ceramic',
+      name: 'Estúdio Cerâmica',
+      tagline: 'Claro editorial tátil para jogar de dia',
+      dark: false,
+      photophobia: false,
+      metaColor: '#F5EFE4',
+      bgTop: '#F7F1E6',
+      bgBottom: '#EAE0CF',
+      arenaBg: '#FCF8F2',
+      arenaBorder: '#D4C5AE',
+      gridDot: 'rgba(72, 54, 38, 0.10)',
+      ink: '#231A14',
+      muted: '#736253',
+      panel: 'rgba(255, 251, 245, 0.92)',
+      accent: '#E04F33',
+      accent2: '#1B7F79',
+      orb: '#231A14',
+      orbGlow: '#E04F33',
+      crystal1: '#1B7F79',
+      crystal2: '#D98218',
+      crystal3: '#C9384A',
+      portal2: '#1F9D55',
+      portal3: '#7A42C4',
+      bomb: '#E03E2D',
+      vortex: '#3B5BDB',
+      bumper: '#D8CBB8',
+      bumperEdge: '#7C6A56',
+      boost: '#C79200'
+    },
+    {
+      id: 'fotofobia',
+      name: 'Fotofobia Suave',
+      tagline: 'Baixa luminância, tons quentes e zero flashes',
+      dark: true,
+      photophobia: true,
+      metaColor: '#141311',
+      bgTop: '#161513',
+      bgBottom: '#100F0D',
+      arenaBg: '#1B1916',
+      arenaBorder: '#332E28',
+      gridDot: 'rgba(210, 190, 165, 0.06)',
+      ink: '#D9CFC1',
+      muted: '#8E8375',
+      panel: 'rgba(30, 27, 24, 0.94)',
+      accent: '#C98A4B',
+      accent2: '#6F9E8C',
+      orb: '#E3D7C6',
+      orbGlow: '#C98A4B',
+      crystal1: '#6F9E8C',
+      crystal2: '#C98A4B',
+      crystal3: '#B8665E',
+      portal2: '#7EA368',
+      portal3: '#957AA6',
+      bomb: '#C26A51',
+      vortex: '#6A83A8',
+      bumper: '#2B2722',
+      bumperEdge: '#595045',
+      boost: '#BFA054'
+    },
+    {
+      id: 'sunset',
+      name: 'Horizonte Synth',
+      tagline: 'Crepúsculo quente com ouro e magenta',
+      dark: true,
+      photophobia: false,
+      unlockScore: 1500,
+      unlockLabel: 'Faça 1.500 pts para desbloquear',
+      metaColor: '#1A0D1E',
+      bgTop: '#241029',
+      bgBottom: '#120817',
+      arenaBg: '#1E0E24',
+      arenaBorder: '#4F2559',
+      gridDot: 'rgba(255, 175, 130, 0.09)',
+      ink: '#FFF2F7',
+      muted: '#C49BB8',
+      panel: 'rgba(38, 17, 46, 0.90)',
+      accent: '#FF9E3D',
+      accent2: '#FF477E',
+      orb: '#FFF8EB',
+      orbGlow: '#FF9E3D',
+      crystal1: '#FF9E3D',
+      crystal2: '#FFD166',
+      crystal3: '#FF477E',
+      portal2: '#2EC4B6',
+      portal3: '#C77DFF',
+      bomb: '#FF595E',
+      vortex: '#9B5DE5',
+      bumper: '#3D1E47',
+      bumperEdge: '#9E528E',
+      boost: '#FFE066'
+    }
+  ];
+
+  // Paleta Okabe-Ito segura para daltonismo (aplicada sobre qualquer tema quando Modo Daltônico está ativo)
+  UTS.COLORBLIND_OVERRIDES = {
+    crystal1: '#56B4E9', // Azul céu (1 HP — círculo)
+    crystal2: '#E69F00', // Laranja âmbar (2 HP — losango)
+    crystal3: '#CC79A7', // Rosa púrpura (3 HP — hexágono)
+    portal2: '#009E73',  // Verde azulado (x2)
+    portal3: '#F0E442',  // Amarelo alto contraste (x3)
+    bomb: '#D55E00',     // Vermelhão (estrela)
+    vortex: '#0072B2',   // Azul cobalto (espiral)
+    boost: '#F0E442'
+  };
+
+  UTS.RANKS = [
+    { min: 0, title: 'Aprendiz de Faísca', badge: '✦' },
+    { min: 1000, title: 'Arquiteto de Ricochete', badge: '◈' },
+    { min: 3000, title: 'Mestre do Prisma', badge: '❖' },
+    { min: 6500, title: 'Engenheiro do Caos', badge: '✺' },
+    { min: 12000, title: 'Lenda de Um Tiro Só', badge: '👑' }
+  ];
+
+  UTS.getPalette = function (themeId, colorblind) {
+    const base = UTS.THEMES.find((t) => t.id === themeId) || UTS.THEMES[0];
+    if (!colorblind) return base;
+    return Object.assign({}, base, UTS.COLORBLIND_OVERRIDES);
+  };
+
+  UTS.getRank = function (bestScore) {
+    let current = UTS.RANKS[0];
+    for (const r of UTS.RANKS) {
+      if (bestScore >= r.min) current = r;
+    }
+    return current;
+  };
+
+  // PRNG determinístico Mulberry32 para o Desafio Diário e níveis procedurais
+  UTS.mulberry32 = function (seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+
+  UTS.getDailyInfo = function () {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const key = `${yyyy}-${mm}-${dd}`;
+    const epochDays = Math.floor(Date.UTC(yyyy, now.getMonth(), now.getDate()) / 86400000);
+    const edition = Math.max(1, epochDays - 20810);
+    const seed = (yyyy * 10000 + (now.getMonth() + 1) * 100 + now.getDate()) * 2654435761;
+    return { key, edition, seed: seed >>> 0, dateLabel: `${dd}/${mm}/${yyyy}` };
+  };
+})();

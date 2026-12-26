@@ -1,0 +1,850 @@
+// Controlador Principal, Estado Local, Modos (Campanha, Desafio Diário, Laboratório ASMR) e AdMob/Capacitor — Um Tiro Só
+(() => {
+  const UTS = (window.UmTiroSo = window.UmTiroSo || {});
+
+  const STORAGE_KEY = 'um_tiro_so_save_v1';
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return {
+      bestScore: 0,
+      bestStage: 1,
+      bestCombo: 0,
+      themeId: 'neon',
+      colorblind: false,
+      muted: false,
+      dailyCompletedKey: null,
+      dailyBestScore: 0
+    };
+  }
+
+  function persistSave(save) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+    } catch (_) {}
+  }
+
+  const save = loadSave();
+  UTS.audio.muted = !!save.muted;
+
+  // Elementos DOM
+  const el = {
+    canvas: document.getElementById('arena-canvas'),
+    metaTheme: document.getElementById('meta-theme-color'),
+    modePill: document.getElementById('hud-mode-pill'),
+    stageTitle: document.getElementById('hud-stage-title'),
+    subtitle: document.getElementById('hud-subtitle'),
+    livesLbl: document.getElementById('lives-label'),
+    lives: document.getElementById('hud-lives'),
+    targets: document.getElementById('hud-targets'),
+    combo: document.getElementById('hud-combo'),
+    score: document.getElementById('hud-score'),
+    btnHome: document.getElementById('btn-home'),
+    btnRec: document.getElementById('btn-rec'),
+    recLabel: document.getElementById('rec-label'),
+    btnPhotophobia: document.getElementById('btn-photophobia'),
+    btnSound: document.getElementById('btn-sound'),
+    btnTurbo: document.getElementById('btn-turbo'),
+    btnNudgeLeft: document.getElementById('btn-nudge-left'),
+    btnNudgeRight: document.getElementById('btn-nudge-right'),
+    btnFire: document.getElementById('btn-fire'),
+    btnHint: document.getElementById('btn-hint'),
+    sandboxToolbar: document.getElementById('sandbox-toolbar'),
+    btnSandboxReset: document.getElementById('btn-sandbox-reset'),
+    btnSandboxClear: document.getElementById('btn-sandbox-clear'),
+
+    modalHome: document.getElementById('modal-home'),
+    homeRankBadge: document.getElementById('home-rank-badge'),
+    homeRankTitle: document.getElementById('home-rank-title'),
+    homeBestStats: document.getElementById('home-best-stats'),
+    dailyEditionLabel: document.getElementById('daily-edition-label'),
+    btnPlayCampaign: document.getElementById('btn-play-campaign'),
+    btnPlayDaily: document.getElementById('btn-play-daily'),
+    btnPlaySandbox: document.getElementById('btn-play-sandbox'),
+    btnOpenThemes: document.getElementById('btn-open-themes'),
+    btnToggleCb: document.getElementById('btn-toggle-cb'),
+
+    modalResult: document.getElementById('modal-result'),
+    resKicker: document.getElementById('res-kicker'),
+    resTitle: document.getElementById('res-title'),
+    resDesc: document.getElementById('res-desc'),
+    resCombo: document.getElementById('res-combo'),
+    resOrbs: document.getElementById('res-orbs'),
+    resPoints: document.getElementById('res-points'),
+    dailyStrip: document.getElementById('daily-progress-strip'),
+    btnResNext: document.getElementById('btn-res-next'),
+    btnResRevive: document.getElementById('btn-res-revive'),
+    btnResHint: document.getElementById('btn-res-hint'),
+    btnResStory: document.getElementById('btn-res-story'),
+    btnResCopy: document.getElementById('btn-res-copy'),
+
+    modalThemes: document.getElementById('modal-themes'),
+    themeList: document.getElementById('theme-list'),
+    btnCloseThemes: document.getElementById('btn-close-themes'),
+    toast: document.getElementById('toast')
+  };
+
+  const renderer = new UTS.ArenaRenderer(el.canvas);
+  const recorder = new UTS.Share.ReplayRecorder(el.canvas);
+
+  // Estado da Sessão
+  const session = {
+    mode: 'campaign', // 'campaign' | 'daily' | 'sandbox'
+    stageNum: 1,
+    lives: UTS.MAX_LIVES,
+    score: 0,
+    maxComboSession: 0,
+    reviveUsedThisStage: false,
+    showHint: false,
+
+    dailyPack: null,
+    dailyIndex: 0,
+    dailyResults: [],
+
+    sandboxTool: 'shoot',
+    sandboxBlueprint: null,
+    sandboxUid: 50000,
+
+    level: null,
+    sim: null,
+    aimAngle: -Math.PI / 2,
+    isPointerAiming: false,
+    aimCancelling: false,
+    turbo: false,
+    hitStopTimer: 0,
+    slowMoCuePlayed: false,
+    roundResolved: false,
+    lastStoryPayload: null
+  };
+
+  let toastTimer = null;
+  function showToast(msg, ms = 2200) {
+    el.toast.textContent = msg;
+    el.toast.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.toast.classList.add('hidden'), ms);
+  }
+
+  function applyThemeCSS() {
+    const pal = UTS.getPalette(save.themeId, save.colorblind);
+    const root = document.documentElement.style;
+    root.setProperty('--bg-top', pal.bgTop);
+    root.setProperty('--bg-bottom', pal.bgBottom);
+    root.setProperty('--arena-bg', pal.arenaBg);
+    root.setProperty('--arena-border', pal.arenaBorder);
+    root.setProperty('--panel', pal.panel);
+    root.setProperty('--ink', pal.ink);
+    root.setProperty('--muted', pal.muted);
+    root.setProperty('--accent', pal.accent);
+    root.setProperty('--accent2', pal.accent2);
+    if (el.metaTheme) el.metaTheme.setAttribute('content', pal.metaColor);
+
+    el.btnPhotophobia.classList.toggle('active-toggle', save.themeId === 'fotofobia');
+    el.btnSound.textContent = save.muted ? '🔇' : '🔊';
+    el.btnToggleCb.textContent = `👁 Daltônico: ${save.colorblind ? 'ON' : 'OFF'}`;
+  }
+
+  function refreshHomeStats() {
+    const rank = UTS.getRank(save.bestScore);
+    el.homeRankBadge.textContent = rank.badge;
+    el.homeRankTitle.textContent = rank.title;
+    el.homeBestStats.textContent = `Recorde: ${save.bestScore} pts • Melhor Arena: ${save.bestStage} • Combo Máx: ×${save.bestCombo}`;
+
+    const dailyInfo = UTS.getDailyInfo();
+    const doneToday = save.dailyCompletedKey === dailyInfo.key;
+    el.dailyEditionLabel.textContent = doneToday
+      ? `Diário #${dailyInfo.edition} concluído (${save.dailyBestScore} pts) • Jogar novamente`
+      : `Edição #${dailyInfo.edition} (${dailyInfo.dateLabel}) • 5 arenas sincronizadas`;
+  }
+
+  function updateHUD() {
+    if (!session.sim || !session.level) return;
+    if (session.mode === 'campaign') {
+      el.modePill.textContent = `CAMPANHA • ARENA ${session.stageNum}`;
+      el.livesLbl.textContent = 'VIDAS';
+      el.lives.textContent = '♥'.repeat(Math.max(0, session.lives)) + '♡'.repeat(Math.max(0, UTS.MAX_LIVES - session.lives));
+    } else if (session.mode === 'daily') {
+      el.modePill.textContent = `DESAFIO DIÁRIO #${session.dailyPack.info.edition}`;
+      el.livesLbl.textContent = 'RODADA';
+      el.lives.textContent = `${session.dailyIndex + 1}/${UTS.DAILY_ROUNDS}`;
+    } else {
+      el.modePill.textContent = 'LABORATÓRIO ASMR';
+      el.livesLbl.textContent = 'MODO';
+      el.lives.textContent = '∞ LIVRE';
+    }
+
+    el.stageTitle.textContent = session.level.title;
+    const clearedNow = session.sim.totalCrystals - session.sim.remainingCrystals;
+    el.targets.textContent = `${clearedNow}/${session.sim.totalCrystals}`;
+    el.combo.textContent = `×${session.sim.combo}`;
+    el.score.textContent = String(session.score);
+    el.btnFire.disabled = session.sim.shotFired;
+  }
+
+  function loadLevelIntoSession(level) {
+    session.level = level;
+    session.sim = new UTS.ArenaSimulation(level, false);
+    session.turbo = false;
+    session.hitStopTimer = 0;
+    session.slowMoCuePlayed = false;
+    session.roundResolved = false;
+    session.aimCancelling = false;
+    el.btnTurbo.classList.add('hidden');
+    el.btnTurbo.classList.remove('active');
+    el.subtitle.textContent = level.subtitle || 'Arraste na arena para mirar • Solte para disparar!';
+    renderer.clearFX();
+    updateHUD();
+  }
+
+  function startCampaign() {
+    session.mode = 'campaign';
+    session.stageNum = 1;
+    session.lives = UTS.MAX_LIVES;
+    session.score = 0;
+    session.maxComboSession = 0;
+    session.showHint = false;
+    session.reviveUsedThisStage = false;
+    el.sandboxToolbar.classList.add('hidden');
+    el.modalHome.classList.add('hidden');
+    el.modalResult.classList.add('hidden');
+    loadLevelIntoSession(UTS.Levels.getCampaignStage(1));
+  }
+
+  function startDaily() {
+    session.mode = 'daily';
+    session.dailyPack = UTS.Levels.getDailyStages();
+    session.dailyIndex = 0;
+    session.dailyResults = [];
+    session.score = 0;
+    session.maxComboSession = 0;
+    session.showHint = false;
+    el.sandboxToolbar.classList.add('hidden');
+    el.modalHome.classList.add('hidden');
+    el.modalResult.classList.add('hidden');
+    loadLevelIntoSession(session.dailyPack.stages[0]);
+  }
+
+  function startSandbox() {
+    session.mode = 'sandbox';
+    session.score = 0;
+    session.maxComboSession = 0;
+    session.showHint = false;
+    session.sandboxTool = 'shoot';
+    updateSandboxToolButtons();
+    const tpl = UTS.Levels.createSandboxTemplate();
+    session.sandboxBlueprint = tpl.entities.map((e) => Object.assign({}, e));
+    el.sandboxToolbar.classList.remove('hidden');
+    el.modalHome.classList.add('hidden');
+    el.modalResult.classList.add('hidden');
+    loadLevelIntoSession(tpl);
+  }
+
+  function updateSandboxToolButtons() {
+    const btns = el.sandboxToolbar.querySelectorAll('[data-tool]');
+    btns.forEach((b) => b.classList.toggle('active', b.getAttribute('data-tool') === session.sandboxTool));
+  }
+
+  // Ponte opcional de Anúncio Premiado AdMob (com fallback web instantâneo)
+  async function runRewardedPlacement(label) {
+    if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+      const admob = window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
+      if (admob && admob.prepareRewardVideoAd && admob.showRewardVideoAd) {
+        try {
+          await admob.prepareRewardVideoAd({
+            adId: UTS.ADMOB.REWARDED_EXTRA_LIFE_ID,
+            isTesting: UTS.ADMOB.IS_TESTING
+          });
+          await admob.showRewardVideoAd();
+          return true;
+        } catch (_) {
+          showToast('Anúncio indisponível no momento — bônus liberado!');
+          return true;
+        }
+      }
+    }
+    showToast(`${label} liberado!`);
+    return true;
+  }
+
+  function fireCurrentAim() {
+    if (!session.sim || session.sim.shotFired) return;
+    if (session.sim.totalCrystals === 0 && session.mode === 'sandbox') {
+      showToast('Adicione ao menos 1 cristal no Laboratório!');
+      return;
+    }
+    session.sim.fire(session.aimAngle);
+    UTS.audio.playLaunch();
+    updateHUD();
+
+    // Mostra botão Turbo após 1.1s caso o jogador queira acelerar cascatas longas
+    setTimeout(() => {
+      if (session.sim && session.sim.shotFired && !session.sim.finished) {
+        el.btnTurbo.classList.remove('hidden');
+      }
+    }, 1100);
+  }
+
+  function processSimulationEvents() {
+    if (!session.sim) return;
+    const pal = UTS.getPalette(save.themeId, save.colorblind);
+
+    while (session.sim.events.length > 0) {
+      const ev = session.sim.events.shift();
+      if (ev.kind === 'crystal_break') {
+        const col = ev.tier >= 3 ? pal.crystal3 : ev.tier === 2 ? pal.crystal2 : pal.crystal1;
+        renderer.spawnBurst(ev.x, ev.y, col, 11, 155, pal.photophobia);
+        UTS.audio.playCrystalHit(ev.combo - 1, true);
+        if (ev.combo >= 4 && ev.combo % 3 === 0) {
+          renderer.spawnFloatText(ev.x, ev.y - 12, `×${ev.combo}!`, pal.accent, ev.combo >= 12);
+        }
+      } else if (ev.kind === 'crystal_hit') {
+        renderer.spawnBurst(ev.x, ev.y, pal.crystal2, 5, 95, pal.photophobia);
+        UTS.audio.playCrystalHit(ev.combo - 1, false);
+      } else if (ev.kind === 'portal') {
+        const col = ev.mult === 3 ? pal.portal3 : pal.portal2;
+        renderer.spawnShockwave(ev.x, ev.y, 44, col, true);
+        renderer.spawnFloatText(ev.x, ev.y - 16, `×${ev.mult} PORTAL!`, col, true);
+        UTS.audio.playPortal(ev.mult);
+      } else if (ev.kind === 'bomb') {
+        renderer.spawnShockwave(ev.x, ev.y, ev.blastR, pal.bomb, pal.photophobia);
+        renderer.spawnBurst(ev.x, ev.y, pal.bomb, 18, 210, pal.photophobia);
+        renderer.spawnFloatText(ev.x, ev.y - 14, ev.chainDepth > 0 ? 'DOMINÓ!' : 'CHOQUE!', pal.bomb, true);
+        UTS.audio.playBomb(ev.chainDepth);
+        if (!pal.photophobia) {
+          session.hitStopTimer = 0.022; // Micro-pausa tátil de impacto
+        }
+      } else if (ev.kind === 'boost') {
+        renderer.spawnShockwave(ev.x, ev.y, 36, pal.boost, true);
+        renderer.spawnFloatText(ev.x, ev.y - 12, `+${ev.bonus} RICOCHETES`, pal.boost, false);
+        UTS.audio.playBoost();
+      } else if (ev.kind === 'wall' || ev.kind === 'bumper') {
+        UTS.audio.playWallBounce();
+      }
+    }
+
+    updateHUD();
+
+    if (session.sim.finished && !session.roundResolved) {
+      session.roundResolved = true;
+      el.btnTurbo.classList.add('hidden');
+      setTimeout(() => onRoundFinished(), 340);
+    }
+  }
+
+  function onRoundFinished() {
+    const sim = session.sim;
+    if (!sim) return;
+
+    const total = Math.max(1, sim.totalCrystals);
+    const hitCount = total - sim.remainingCrystals;
+    const pct = Math.round((hitCount / total) * 100);
+    const cleared = sim.remainingCrystals === 0;
+
+    if (sim.combo > session.maxComboSession) session.maxComboSession = sim.combo;
+    if (sim.combo > save.bestCombo) save.bestCombo = sim.combo;
+
+    // Modo Laboratório ASMR: restaura peças automaticamente para testar de novo!
+    if (session.mode === 'sandbox') {
+      if (cleared) UTS.audio.playVictory();
+      showToast(cleared ? `Limpeza 100%! Combo ×${sim.combo} — Peças restauradas!` : `${pct}% atingido (Combo ×${sim.combo}) — Restaurando!`);
+      setTimeout(() => {
+        if (session.mode === 'sandbox' && session.sandboxBlueprint) {
+          loadLevelIntoSession({
+            stage: 0,
+            title: 'Laboratório ASMR',
+            subtitle: 'Toque nas ferramentas abaixo ou dispare novamente!',
+            previewBounces: 2,
+            entities: session.sandboxBlueprint.map((e) => Object.assign({}, e))
+          });
+        }
+      }, 650);
+      persistSave(save);
+      return;
+    }
+
+    const roundPoints = cleared
+      ? 250 + sim.combo * 25 + session.stageNum * 20
+      : Math.round(pct * 0.9) + sim.combo * 8;
+
+    if (cleared) {
+      UTS.audio.playVictory();
+    } else {
+      UTS.audio.playNearMiss();
+    }
+
+    el.resCombo.textContent = `×${sim.combo}`;
+    el.resOrbs.textContent = String(sim.maxOrbsSeen);
+    el.resPoints.textContent = `+${roundPoints}`;
+    el.btnResCopy.classList.add('hidden');
+    el.dailyStrip.classList.add('hidden');
+    el.btnResRevive.classList.add('hidden');
+    el.btnResHint.classList.add('hidden');
+
+    if (session.mode === 'campaign') {
+      if (cleared) {
+        session.score += roundPoints;
+        if (session.score > save.bestScore) save.bestScore = session.score;
+        if (session.stageNum + 1 > save.bestStage) save.bestStage = session.stageNum + 1;
+        persistSave(save);
+
+        el.resKicker.textContent = `ARENA ${session.stageNum} CONCLUÍDA!`;
+        el.resTitle.textContent = '100%';
+        el.resDesc.textContent = `Limpeza total em 1 tiro! Combo máximo ×${sim.combo}.`;
+        el.btnResNext.textContent = `IR PARA ARENA ${session.stageNum + 1} →`;
+        el.btnResNext.onclick = () => {
+          session.stageNum += 1;
+          session.showHint = false;
+          session.reviveUsedThisStage = false;
+          el.modalResult.classList.add('hidden');
+          loadLevelIntoSession(UTS.Levels.getCampaignStage(session.stageNum));
+        };
+      } else {
+        session.lives -= 1;
+        updateHUD();
+
+        const rem = sim.remainingCrystals;
+        const nearNote = rem === 1 && sim.closestMissDist < 18
+          ? ` Passou a ${Math.max(1, Math.round(sim.closestMissDist))}mm do último cristal!`
+          : '';
+
+        if (session.lives > 0) {
+          el.resKicker.textContent = rem === 1 ? 'POR UM TRIZ! SOBROU SÓ 1!' : `FALTAM ${rem} CRISTAIS`;
+          el.resTitle.textContent = `${pct}%`;
+          el.resDesc.textContent = `Você ainda tem ${session.lives} ${session.lives === 1 ? 'vida' : 'vidas'}.${nearNote}`;
+          el.btnResNext.textContent = 'TENTAR DE NOVO ↺';
+          el.btnResNext.onclick = () => {
+            el.modalResult.classList.add('hidden');
+            loadLevelIntoSession(session.level);
+          };
+          el.btnResHint.classList.remove('hidden');
+          el.btnResHint.onclick = async () => {
+            await runRewardedPlacement('Dica de Ângulo');
+            session.showHint = true;
+            el.modalResult.classList.add('hidden');
+            loadLevelIntoSession(session.level);
+          };
+        } else {
+          if (session.score > save.bestScore) save.bestScore = session.score;
+          persistSave(save);
+
+          el.resKicker.textContent = 'FIM DAS VIDAS';
+          el.resTitle.textContent = `${pct}%`;
+          el.resDesc.textContent = `Pontuação final: ${session.score} pts na Arena ${session.stageNum}.${nearNote}`;
+          el.btnResNext.textContent = 'RECOMEÇAR CAMPANHA';
+          el.btnResNext.onclick = () => startCampaign();
+
+          if (!session.reviveUsedThisStage) {
+            el.btnResRevive.classList.remove('hidden');
+            el.btnResRevive.onclick = async () => {
+              const ok = await runRewardedPlacement('+1 Vida Extra');
+              if (ok) {
+                session.reviveUsedThisStage = true;
+                session.lives = 1;
+                session.showHint = true;
+                el.modalResult.classList.add('hidden');
+                loadLevelIntoSession(session.level);
+              }
+            };
+          }
+        }
+      }
+
+      const rank = UTS.getRank(Math.max(save.bestScore, session.score));
+      session.lastStoryPayload = {
+        modeLabel: `CAMPANHA • ARENA ${session.stageNum}`,
+        headlineValue: `${pct}%`,
+        headlineSub: cleared ? 'LIMPEZA EM 1 TIRO!' : sim.remainingCrystals === 1 ? 'SOBROU SÓ 1 CRISTAL!' : 'REAÇÃO EM CADEIA',
+        score: session.score,
+        maxCombo: Math.max(session.maxComboSession, sim.combo),
+        stageLabel: `Arena ${session.stageNum}`,
+        rankTitle: rank.title
+      };
+    } else if (session.mode === 'daily') {
+      session.score += roundPoints;
+      session.dailyResults.push({ cleared, pct, combo: sim.combo });
+
+      const emojiRow = session.dailyResults.map((r) => (r.cleared ? '💎' : r.pct >= 85 ? '🔥' : '💥')).join(' ');
+      el.dailyStrip.textContent = emojiRow;
+      el.dailyStrip.classList.remove('hidden');
+
+      const isLast = session.dailyIndex >= UTS.DAILY_ROUNDS - 1;
+      if (!isLast) {
+        el.resKicker.textContent = `DIÁRIO #${session.dailyPack.info.edition} • ARENA ${session.dailyIndex + 1}/${UTS.DAILY_ROUNDS}`;
+        el.resTitle.textContent = `${pct}%`;
+        el.resDesc.textContent = cleared
+          ? 'Arena limpa de primeira! Vamos para a próxima.'
+          : `Sobraram ${sim.remainingCrystals} cristais. Próxima arena!`;
+        el.btnResNext.textContent = `ARENA ${session.dailyIndex + 2}/${UTS.DAILY_ROUNDS} →`;
+        el.btnResNext.onclick = () => {
+          session.dailyIndex += 1;
+          session.showHint = false;
+          el.modalResult.classList.add('hidden');
+          loadLevelIntoSession(session.dailyPack.stages[session.dailyIndex]);
+        };
+      } else {
+        const clears = session.dailyResults.filter((r) => r.cleared).length;
+        save.dailyCompletedKey = session.dailyPack.info.key;
+        save.dailyBestScore = Math.max(save.dailyBestScore || 0, session.score);
+        if (session.score > save.bestScore) save.bestScore = session.score;
+        persistSave(save);
+
+        el.resKicker.textContent = `RESUMO DO DIÁRIO #${session.dailyPack.info.edition}`;
+        el.resTitle.textContent = `${clears}/${UTS.DAILY_ROUNDS}`;
+        el.resDesc.textContent = `Você limpou ${clears} de ${UTS.DAILY_ROUNDS} arenas com ${session.score} pts!`;
+        el.btnResNext.textContent = 'VOLTAR AO MENU';
+        el.btnResNext.onclick = () => {
+          el.modalResult.classList.add('hidden');
+          openHomeModal();
+        };
+
+        el.btnResCopy.classList.remove('hidden');
+        el.btnResCopy.onclick = async () => {
+          const txt = UTS.Share.buildDailyShareText(
+            session.dailyPack.info.edition,
+            session.dailyResults,
+            session.score,
+            session.maxComboSession
+          );
+          try {
+            await navigator.clipboard.writeText(txt);
+            showToast('Resultado copiado p/ WhatsApp!');
+          } catch (_) {
+            showToast('Copiado!');
+          }
+        };
+      }
+
+      const rank = UTS.getRank(save.bestScore);
+      const clearsCount = session.dailyResults.filter((r) => r.cleared).length;
+      session.lastStoryPayload = {
+        modeLabel: `DESAFIO DIÁRIO #${session.dailyPack.info.edition}`,
+        headlineValue: isLast ? `${clearsCount}/${UTS.DAILY_ROUNDS}` : `${pct}%`,
+        headlineSub: isLast ? 'ARENAS LIMPAS HOJE' : 'REAÇÃO EM CADEIA',
+        score: session.score,
+        maxCombo: session.maxComboSession,
+        stageLabel: `Diário #${session.dailyPack.info.edition}`,
+        rankTitle: rank.title,
+        emojiRow: session.dailyResults.map((r) => (r.cleared ? '💎' : r.pct >= 85 ? '🔥' : '💥')).join('')
+      };
+    }
+
+    el.modalResult.classList.remove('hidden');
+  }
+
+  function openHomeModal() {
+    refreshHomeStats();
+    el.modalHome.classList.remove('hidden');
+  }
+
+  function renderThemeModal() {
+    el.themeList.innerHTML = '';
+    for (const th of UTS.THEMES) {
+      const unlocked = !th.unlockScore || save.bestScore >= th.unlockScore;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `theme-option ${save.themeId === th.id ? 'selected' : ''} ${unlocked ? '' : 'locked'}`;
+      btn.innerHTML = `
+        <div>
+          <div style="font-weight:800;font-size:13.5px">${th.name} ${th.photophobia ? '🌙' : ''} ${!unlocked ? '🔒' : ''}</div>
+          <div style="font-size:11.5px;opacity:0.78">${unlocked ? th.tagline : th.unlockLabel}</div>
+        </div>
+        <div class="theme-swatches">
+          <span class="swatch-dot" style="background:${th.arenaBg};border:1px solid ${th.arenaBorder}"></span>
+          <span class="swatch-dot" style="background:${th.accent}"></span>
+          <span class="swatch-dot" style="background:${th.accent2}"></span>
+        </div>
+      `;
+      btn.onclick = () => {
+        if (!unlocked) {
+          showToast(th.unlockLabel);
+          return;
+        }
+        save.themeId = th.id;
+        persistSave(save);
+        applyThemeCSS();
+        renderThemeModal();
+        showToast(`Tema: ${th.name}`);
+      };
+      el.themeList.appendChild(btn);
+    }
+  }
+
+  // Controles de Mira no Canvas + Colocação de Peças no Laboratório ASMR
+  function updateAimFromArenaPoint(pt) {
+    if (pt.y > UTS.ARENA_H - 36) {
+      session.aimCancelling = true;
+      return;
+    }
+    session.aimCancelling = false;
+
+    let dx = pt.x - UTS.LAUNCHER_X;
+    let dy = pt.y - UTS.LAUNCHER_Y;
+    // Se o dedo estiver abaixo do canhão, usa modo dial horizontal suave
+    if (dy > -18) {
+      const normX = Math.max(-1, Math.min(1, (pt.x - UTS.LAUNCHER_X) / 150));
+      session.aimAngle = -Math.PI / 2 + normX * (Math.PI / 2 - 0.17);
+      return;
+    }
+    const rawA = Math.atan2(dy, dx);
+    session.aimAngle = Math.max(-Math.PI + 0.15, Math.min(-0.15, rawA));
+  }
+
+  function placeSandboxEntity(pt) {
+    if (!session.sim || session.sim.shotFired) return;
+    const x = Math.round(Math.max(28, Math.min(UTS.ARENA_W - 28, pt.x)));
+    const y = Math.round(Math.max(36, Math.min(UTS.LAUNCHER_Y - 58, pt.y)));
+    const id = `sb_${session.sandboxUid++}`;
+    let ent = null;
+    if (session.sandboxTool === 'crystal') {
+      ent = { id, type: 'crystal', x, y, r: 16, hp: 1, maxHp: 1, alive: true };
+    } else if (session.sandboxTool === 'bomb') {
+      ent = { id, type: 'bomb', x, y, r: 16.5, blastR: 82, alive: true };
+    } else if (session.sandboxTool === 'portal') {
+      ent = { id, type: 'portal', x, y, r: 21, mult: 3, charges: 2, maxCharges: 2 };
+    } else if (session.sandboxTool === 'vortex') {
+      ent = { id, type: 'vortex', x, y, r: 18, pullR: 96, strength: 780, spin: 1 };
+    }
+    if (ent) {
+      session.sim.entities.push(ent);
+      session.sandboxBlueprint.push(Object.assign({}, ent));
+      if (ent.type === 'crystal') {
+        session.sim.totalCrystals++;
+        session.sim.remainingCrystals++;
+      }
+      UTS.audio.playCrystalHit(4, false);
+      updateHUD();
+    }
+  }
+
+  el.canvas.addEventListener('pointerdown', (e) => {
+    if (!session.sim || session.sim.shotFired) return;
+    UTS.audio.ensure();
+    const pt = renderer.clientToArena(e.clientX, e.clientY);
+
+    if (session.mode === 'sandbox' && session.sandboxTool !== 'shoot') {
+      placeSandboxEntity(pt);
+      return;
+    }
+
+    session.isPointerAiming = true;
+    el.canvas.setPointerCapture(e.pointerId);
+    updateAimFromArenaPoint(pt);
+  });
+
+  el.canvas.addEventListener('pointermove', (e) => {
+    if (!session.isPointerAiming || !session.sim || session.sim.shotFired) return;
+    const pt = renderer.clientToArena(e.clientX, e.clientY);
+    updateAimFromArenaPoint(pt);
+  });
+
+  el.canvas.addEventListener('pointerup', (e) => {
+    if (!session.isPointerAiming) return;
+    session.isPointerAiming = false;
+    try { el.canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+    if (session.aimCancelling) {
+      session.aimCancelling = false;
+      showToast('Mira travada — ajuste fino com ◀ / ▶ ou toque em DISPARAR');
+      return;
+    }
+    fireCurrentAim();
+  });
+
+  // Botões da Interface
+  el.btnNudgeLeft.onclick = () => {
+    session.aimAngle = Math.max(-Math.PI + 0.15, session.aimAngle - 0.0105);
+  };
+  el.btnNudgeRight.onclick = () => {
+    session.aimAngle = Math.min(-0.15, session.aimAngle + 0.0105);
+  };
+  el.btnFire.onclick = () => fireCurrentAim();
+
+  el.btnHint.onclick = async () => {
+    if (!session.level || session.mode === 'sandbox') {
+      showToast('No Laboratório qualquer ângulo vale!');
+      return;
+    }
+    if (session.showHint) {
+      session.aimAngle = session.level.solutionAngle;
+      showToast('Mira alinhada ao corredor vencedor!');
+      return;
+    }
+    await runRewardedPlacement('Dica de Ângulo');
+    session.showHint = true;
+  };
+
+  el.btnTurbo.onclick = () => {
+    session.turbo = !session.turbo;
+    el.btnTurbo.classList.toggle('active', session.turbo);
+  };
+
+  el.btnHome.onclick = () => openHomeModal();
+
+  el.btnPhotophobia.onclick = () => {
+    save.themeId = save.themeId === 'fotofobia' ? 'neon' : 'fotofobia';
+    persistSave(save);
+    applyThemeCSS();
+    showToast(save.themeId === 'fotofobia' ? 'Modo Fotofobia Suave ativado' : 'Tema Arcade Prisma ativado');
+  };
+
+  el.btnSound.onclick = () => {
+    save.muted = !save.muted;
+    UTS.audio.muted = save.muted;
+    persistSave(save);
+    applyThemeCSS();
+    showToast(save.muted ? 'Som silenciado' : 'Áudio ASMR ativado');
+  };
+
+  el.btnToggleCb.onclick = () => {
+    save.colorblind = !save.colorblind;
+    persistSave(save);
+    applyThemeCSS();
+    showToast(save.colorblind ? 'Modo Daltônico ativado (formas + Okabe-Ito)' : 'Modo Daltônico desativado');
+  };
+
+  el.btnRec.onclick = () => {
+    if (!recorder.isSupported()) {
+      showToast('Gravação WebM não suportada neste navegador');
+      return;
+    }
+    if (recorder.recording) {
+      recorder.stop();
+      el.btnRec.classList.remove('recording');
+      el.recLabel.textContent = 'REC';
+      showToast('Clipe WebM salvo!');
+    } else {
+      if (recorder.start()) {
+        el.btnRec.classList.add('recording');
+        el.recLabel.textContent = 'STOP';
+        showToast('Gravando gameplay p/ TikTok & Reels...');
+      }
+    }
+  };
+
+  el.btnPlayCampaign.onclick = () => startCampaign();
+  el.btnPlayDaily.onclick = () => startDaily();
+  el.btnPlaySandbox.onclick = () => startSandbox();
+
+  el.btnOpenThemes.onclick = () => {
+    renderThemeModal();
+    el.modalThemes.classList.remove('hidden');
+  };
+  el.btnCloseThemes.onclick = () => el.modalThemes.classList.add('hidden');
+
+  el.btnResStory.onclick = async () => {
+    if (!session.lastStoryPayload) return;
+    const pal = UTS.getPalette(save.themeId, save.colorblind);
+    const res = await UTS.Share.shareOrDownloadStoryCard(session.lastStoryPayload, pal);
+    if (res === 'downloaded') showToast('Card Stories 1080×1920 baixado!');
+  };
+
+  // Ferramentas do Sandbox
+  el.sandboxToolbar.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-tool]');
+    if (!btn) return;
+    session.sandboxTool = btn.getAttribute('data-tool');
+    updateSandboxToolButtons();
+  });
+
+  el.btnSandboxReset.onclick = () => {
+    if (!session.sandboxBlueprint) return;
+    loadLevelIntoSession({
+      stage: 0,
+      title: 'Laboratório ASMR',
+      subtitle: 'Peças restauradas! Mire ou adicione mais elementos.',
+      previewBounces: 2,
+      entities: session.sandboxBlueprint.map((e) => Object.assign({}, e))
+    });
+  };
+
+  el.btnSandboxClear.onclick = () => {
+    session.sandboxBlueprint = [];
+    loadLevelIntoSession({
+      stage: 0,
+      title: 'Laboratório ASMR',
+      subtitle: 'Arena limpa — escolha +◆ Cristal, +✺ Bomba ou +×3 Portal!',
+      previewBounces: 2,
+      entities: []
+    });
+  };
+
+  // Atalhos de Teclado (Desktop)
+  window.addEventListener('keydown', (e) => {
+    if (!el.modalHome.classList.contains('hidden') || !el.modalResult.classList.contains('hidden')) return;
+    if (e.key === 'ArrowLeft' || e.key === 'a') {
+      session.aimAngle = Math.max(-Math.PI + 0.15, session.aimAngle - 0.012);
+    } else if (e.key === 'ArrowRight' || e.key === 'd') {
+      session.aimAngle = Math.min(-0.15, session.aimAngle + 0.012);
+    } else if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      fireCurrentAim();
+    }
+  });
+
+  window.addEventListener('resize', () => renderer.resize());
+
+  // Loop Principal 60/120Hz
+  let lastTs = performance.now();
+  function loop(now) {
+    const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    lastTs = now;
+
+    const pal = UTS.getPalette(save.themeId, save.colorblind);
+    let slowMoInfo = null;
+
+    if (session.sim && session.sim.shotFired && !session.sim.finished) {
+      if (session.hitStopTimer > 0) {
+        session.hitStopTimer -= rawDt;
+      } else {
+        slowMoInfo = !pal.photophobia ? session.sim.shouldSlowMo() : null;
+        if (slowMoInfo && !session.slowMoCuePlayed) {
+          session.slowMoCuePlayed = true;
+          UTS.audio.playSlowMoCue();
+        }
+        const timeScale = session.turbo ? 2.5 : slowMoInfo ? 0.32 : 1.0;
+        session.sim.stepFrame(rawDt * timeScale);
+        processSimulationEvents();
+      }
+    }
+
+    renderer.updateFX(rawDt);
+
+    const aimPoints = session.sim && !session.sim.shotFired
+      ? UTS.computeAimPreview(
+          session.sim.entities,
+          session.aimAngle,
+          430,
+          session.level ? session.level.previewBounces : 2
+        )
+      : null;
+
+    renderer.render({
+      palette: pal,
+      colorblind: save.colorblind,
+      entities: session.sim ? session.sim.entities : [],
+      orbs: session.sim ? session.sim.orbs : [],
+      shotFired: session.sim ? session.sim.shotFired : false,
+      aimAngle: session.aimAngle,
+      aimPoints,
+      aimCancelling: session.aimCancelling,
+      showHint: session.showHint,
+      solutionAngle: session.level ? session.level.solutionAngle : null,
+      slowMoTarget: slowMoInfo ? slowMoInfo.target : null
+    });
+
+    requestAnimationFrame(loop);
+  }
+
+  // Inicialização
+  applyThemeCSS();
+  loadLevelIntoSession(UTS.Levels.getCampaignStage(1));
+  openHomeModal();
+  requestAnimationFrame(loop);
+
+  // Registro opcional de Service Worker PWA
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+})();

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0E1A" id="meta-theme-color" />
+  <meta name="description" content="Um Tiro Só — Jogo viral de reação em cadeia física e ASMR musical. Você tem apenas 1 disparo para multiplicar em portais ×3, detonar ondas de choque e limpar 100% da arena!" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Um Tiro Só — Reação em Cadeia</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <!-- Cabeçalho Compacto de Jogo -->
+    <header class="hud-top" aria-label="Painel da partida">
+      <button id="btn-home" class="icon-btn" title="Menu Principal" aria-label="Abrir Menu Principal">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+      </button>
+
+      <div class="hud-stage-info">
+        <div class="hud-mode-pill" id="hud-mode-pill">CAMPANHA</div>
+        <h1 class="hud-stage-title" id="hud-stage-title">Arena 1 — A Primeira Faísca</h1>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-rec" class="pill-btn rec-btn" title="Gravar clipe WebM para TikTok/Reels" aria-label="Gravar Replay">
+          <span class="rec-dot"></span><span id="rec-label">REC</span>
+        </button>
+        <button id="btn-photophobia" class="icon-btn" title="Alternar Modo Fotofobia (Baixo Brilho)" aria-label="Alternar Modo Fotofobia">
+          🌙
+        </button>
+        <button id="btn-sound" class="icon-btn" title="Ativar/Desativar Som ASMR" aria-label="Alternar Som">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <!-- Sub-barra de Status (Vidas, Cristais Restantes, Combo e Pontos) -->
+    <section class="hud-stats" aria-label="Estatísticas em tempo real">
+      <div class="stat-chip">
+        <span class="stat-label" id="lives-label">VIDAS</span>
+        <span class="stat-val" id="hud-lives">♥♥♥</span>
+      </div>
+      <div class="stat-chip">
+        <span class="stat-label">ALVOS</span>
+        <span class="stat-val" id="hud-targets">0/0</span>
+      </div>
+      <div class="stat-chip">
+        <span class="stat-label">COMBO</span>
+        <span class="stat-val accent" id="hud-combo">×0</span>
+      </div>
+      <div class="stat-chip">
+        <span class="stat-label">PONTOS</span>
+        <span class="stat-val" id="hud-score">0</span>
+      </div>
+    </section>
+
+    <!-- Subtítulo / Dica da Arena -->
+    <div class="stage-subtitle-bar">
+      <span id="hud-subtitle">Arraste na arena para mirar • Solte para disparar!</span>
+      <button id="btn-turbo" class="turbo-btn hidden" type="button">⏩ 2.5×</button>
+    </div>
+
+    <!-- Área Central do Canvas HiDPI -->
+    <main class="arena-wrap">
+      <canvas id="arena-canvas" aria-label="Arena de reação em cadeia"></canvas>
+    </main>
+
+    <!-- Barra de Ferramentas do Modo Laboratório ASMR (visível apenas no Sandbox) -->
+    <div id="sandbox-toolbar" class="sandbox-toolbar hidden" role="toolbar" aria-label="Ferramentas do Laboratório ASMR">
+      <button data-tool="shoot" class="tool-chip active" type="button">🎯 Atirar</button>
+      <button data-tool="crystal" class="tool-chip" type="button">+◆ Cristal</button>
+      <button data-tool="bomb" class="tool-chip" type="button">+✺ Bomba</button>
+      <button data-tool="portal" class="tool-chip" type="button">+×3 Portal</button>
+      <button data-tool="vortex" class="tool-chip" type="button">+◎ Vórtice</button>
+      <button id="btn-sandbox-reset" class="tool-chip" type="button">↺ Restaurar</button>
+      <button id="btn-sandbox-clear" class="tool-chip" type="button">🗑 Vazio</button>
+    </div>
+
+    <!-- Barra Inferior de Ajuste Cirúrgico + Dica -->
+    <footer class="hud-bottom">
+      <button id="btn-nudge-left" class="nudge-btn" type="button" title="Ajustar mira -0.6°" aria-label="Inclinar mira para a esquerda">◀ -0.6°</button>
+      <button id="btn-fire" class="fire-btn" type="button">DISPARAR 1 TIRO</button>
+      <button id="btn-nudge-right" class="nudge-btn" type="button" title="Ajustar mira +0.6°" aria-label="Inclinar mira para a direita">+0.6° ▶</button>
+      <button id="btn-hint" class="hint-btn" type="button" title="Ver corredor de ângulo vencedor">💡 Dica</button>
+    </footer>
+
+    <!-- Modal Inicial / Menu Principal -->
+    <div id="modal-home" class="modal-backdrop">
+      <div class="modal-card home-card" role="dialog" aria-modal="true" aria-labelledby="home-title">
+        <div class="brand-badge">REAÇÃO EM CADEIA • FÍSICA + ASMR</div>
+        <h2 id="home-title" class="hero-title">UM TIRO SÓ</h2>
+        <p class="hero-desc">
+          Você tem <strong>apenas 1 disparo</strong>. Atravesse portais <strong>×3</strong>, curve em vórtices e detone bombas em dominó para limpar <strong>100% dos cristais</strong>.
+        </p>
+
+        <div class="rank-banner">
+          <span id="home-rank-badge" class="rank-icon">✦</span>
+          <div class="rank-meta">
+            <div id="home-rank-title" class="rank-title">Aprendiz de Faísca</div>
+            <div id="home-best-stats" class="rank-sub">Recorde: 0 pts • Melhor Arena: 1</div>
+          </div>
+        </div>
+
+        <div class="menu-stack">
+          <button id="btn-play-campaign" class="primary-cta" type="button">
+            <span>▶ JOGAR CAMPANHA</span>
+            <small id="campaign-continue-label">1 tiro por arena • 3 vidas</small>
+          </button>
+
+          <button id="btn-play-daily" class="secondary-cta" type="button">
+            <span>📅 DESAFIO DIÁRIO</span>
+            <small id="daily-edition-label">5 arenas iguais para todo mundo hoje</small>
+          </button>
+
+          <button id="btn-play-sandbox" class="secondary-cta" type="button">
+            <span>🧪 LABORATÓRIO ASMR</span>
+            <small>Monte suas próprias cascatas sem perder vidas</small>
+          </button>
+        </div>
+
+        <div class="settings-row">
+          <button id="btn-open-themes" class="ghost-btn" type="button">🎨 Temas &amp; Fotofobia</button>
+          <button id="btn-toggle-cb" class="ghost-btn" type="button">👁 Daltônico: OFF</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de Resultado da Rodada -->
+    <div id="modal-result" class="modal-backdrop hidden">
+      <div class="modal-card result-card" role="dialog" aria-modal="true" aria-labelledby="res-title">
+        <div id="res-kicker" class="res-kicker">LIMPEZA PERFEITA!</div>
+        <h2 id="res-title" class="res-big-pct">100%</h2>
+        <p id="res-desc" class="res-desc">Todos os cristais destruídos em 1 único disparo!</p>
+
+        <div class="res-metrics">
+          <div class="metric-box">
+            <span class="metric-lbl">COMBO</span>
+            <strong id="res-combo">×14</strong>
+          </div>
+          <div class="metric-box">
+            <span class="metric-lbl">ORBES</span>
+            <strong id="res-orbs">6</strong>
+          </div>
+          <div class="metric-box">
+            <span class="metric-lbl">PONTOS</span>
+            <strong id="res-points">+420</strong>
+          </div>
+        </div>
+
+        <div id="daily-progress-strip" class="daily-strip hidden"></div>
+
+        <div class="menu-stack">
+          <button id="btn-res-next" class="primary-cta" type="button">PRÓXIMA ARENA →</button>
+          <button id="btn-res-revive" class="secondary-cta hidden" type="button">
+            <span>🎬 GANHAR +1 VIDA EXTRA</span>
+            <small>Continue na mesma arena sem perder a série</small>
+          </button>
+          <button id="btn-res-hint" class="ghost-btn hidden" type="button">💡 Tentar com Dica de Ângulo</button>
+          <div class="share-row">
+            <button id="btn-res-story" class="ghost-btn" type="button">📸 Card Stories</button>
+            <button id="btn-res-copy" class="ghost-btn hidden" type="button">📋 Copiar Resultado</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de Temas & Acessibilidade (Fotofobia + Daltônico) -->
+    <div id="modal-themes" class="modal-backdrop hidden">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="themes-title">
+        <div class="modal-header-inline">
+          <h3 id="themes-title">Temas &amp; Conforto Visual</h3>
+          <button id="btn-close-themes" class="icon-btn" type="button" aria-label="Fechar">✕</button>
+        </div>
+        <p class="modal-note">Inclui <strong>Fotofobia Suave</strong> (baixa luminância, sem flashes e sem tremor de tela) e <strong>Modo Daltônico</strong> (formas geométricas + paleta Okabe-Ito).</p>
+        <div id="theme-list" class="theme-list"></div>
+      </div>
+    </div>
+
+    <!-- Toast de Feedback Rápido -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/share.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

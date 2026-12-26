@@ -1,0 +1,584 @@
+// Motor Físico 2D Determinístico Sub-Stepped + Raycast de Mira + Solver Headless — Um Tiro Só
+(() => {
+  const UTS = (window.UmTiroSo = window.UmTiroSo || {});
+
+  const W = UTS.ARENA_W;
+  const H = UTS.ARENA_H;
+  const ORB_R = 7.5;
+  const ORB_SPEED = 540;
+  const SUB_DT = 1 / 240;
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function rotateVec(vx, vy, rad) {
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    return { vx: vx * c - vy * s, vy: vx * s + vy * c };
+  }
+
+  // Distância mínima de ponto (px, py) ao segmento (x1, y1)-(x2, y2)
+  function closestPointOnSegment(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq < 1e-6) return { x: x1, y: y1 };
+    const t = clamp(((px - x1) * dx + (py - y1) * dy) / lenSq, 0, 1);
+    return { x: x1 + t * dx, y: y1 + t * dy };
+  }
+
+  function cloneEntities(entities) {
+    return entities.map((e) => Object.assign({}, e));
+  }
+
+  class ArenaSimulation {
+    constructor(level, headless = false) {
+      this.headless = headless;
+      this.W = W;
+      this.H = H;
+      this.entities = cloneEntities(level.entities);
+      this.orbs = [];
+      this.pendingBombs = [];
+      this.events = [];
+      this.time = 0;
+      this.combo = 0;
+      this.maxOrbsSeen = 0;
+      this.wallBouncesTotal = 0;
+      this.shotFired = false;
+      this.finished = false;
+      this.closestMissDist = Infinity;
+      this.nextOrbId = 1;
+
+      this.totalCrystals = 0;
+      for (const e of this.entities) {
+        if (e.type === 'crystal') {
+          e.alive = true;
+          e.maxHp = e.hp;
+          this.totalCrystals++;
+        } else if (e.type === 'bomb' || e.type === 'boost') {
+          e.alive = true;
+        } else if (e.type === 'portal') {
+          e.maxCharges = e.charges;
+        }
+      }
+      this.remainingCrystals = this.totalCrystals;
+    }
+
+    fire(angleRad, startX = UTS.LAUNCHER_X, startY = UTS.LAUNCHER_Y, baseBounces = UTS.BASE_BOUNCES) {
+      if (this.shotFired) return;
+      const a = clamp(angleRad, -Math.PI + 0.14, -0.14);
+      this.shotFired = true;
+      this.spawnOrb(startX, startY, Math.cos(a) * ORB_SPEED, Math.sin(a) * ORB_SPEED, baseBounces);
+      if (!this.headless) {
+        this.events.push({ kind: 'launch', x: startX, y: startY, angle: a });
+      }
+    }
+
+    spawnOrb(x, y, vx, vy, bouncesLeft, inheritedCooldowns = null) {
+      if (this.orbs.length >= UTS.MAX_ORBS) return null;
+      const orb = {
+        id: this.nextOrbId++,
+        x,
+        y,
+        vx,
+        vy,
+        r: ORB_R,
+        bouncesLeft,
+        alive: true,
+        age: 0,
+        trail: this.headless ? null : [{ x, y }],
+        cooldowns: inheritedCooldowns ? Object.assign({}, inheritedCooldowns) : {}
+      };
+      this.orbs.push(orb);
+      if (this.orbs.length > this.maxOrbsSeen) this.maxOrbsSeen = this.orbs.length;
+      return orb;
+    }
+
+    detonateBomb(bomb, chainDepth = 0) {
+      if (!bomb.alive) return;
+      bomb.alive = false;
+      this.combo++;
+      if (!this.headless) {
+        this.events.push({ kind: 'bomb', x: bomb.x, y: bomb.y, blastR: bomb.blastR, chainDepth });
+      }
+
+      const rSq = bomb.blastR * bomb.blastR;
+      const chainRSq = (bomb.blastR * 1.08) * (bomb.blastR * 1.08);
+
+      for (const e of this.entities) {
+        if (!e.alive) continue;
+        if (e.type === 'crystal') {
+          const dx = e.x - bomb.x;
+          const dy = e.y - bomb.y;
+          if (dx * dx + dy * dy <= (bomb.blastR + e.r * 0.65) ** 2) {
+            e.hp -= 2;
+            if (e.hp <= 0) {
+              e.alive = false;
+              this.remainingCrystals--;
+              this.combo++;
+              if (!this.headless) {
+                this.events.push({
+                  kind: 'crystal_break',
+                  x: e.x,
+                  y: e.y,
+                  r: e.r,
+                  tier: e.maxHp,
+                  combo: this.combo,
+                  fromBomb: true
+                });
+              }
+            } else if (!this.headless) {
+              this.events.push({ kind: 'crystal_hit', x: e.x, y: e.y, r: e.r, hp: e.hp, combo: this.combo });
+            }
+          }
+        } else if (e.type === 'bomb' && e.id !== bomb.id) {
+          const dx = e.x - bomb.x;
+          const dy = e.y - bomb.y;
+          if (dx * dx + dy * dy <= chainRSq) {
+            this.pendingBombs.push({ bomb: e, triggerAt: this.time + 0.085, chainDepth: chainDepth + 1 });
+          }
+        }
+      }
+
+      // Impulsiona orbes próximos para fora da onda de choque + +1 ricochete!
+      for (const orb of this.orbs) {
+        if (!orb.alive) continue;
+        const dx = orb.x - bomb.x;
+        const dy = orb.y - bomb.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < rSq * 1.4 && dSq > 1e-4) {
+          const d = Math.sqrt(dSq);
+          orb.vx = (dx / d) * ORB_SPEED;
+          orb.vy = (dy / d) * ORB_SPEED;
+          orb.bouncesLeft = Math.min(11, orb.bouncesLeft + 1);
+        }
+      }
+    }
+
+    stepSub(dt) {
+      if (this.finished || !this.shotFired) return;
+      this.time += dt;
+
+      // Processa detonações em cadeia agendadas
+      for (let i = this.pendingBombs.length - 1; i >= 0; i--) {
+        const item = this.pendingBombs[i];
+        if (this.time >= item.triggerAt) {
+          this.pendingBombs.splice(i, 1);
+          this.detonateBomb(item.bomb, item.chainDepth);
+        }
+      }
+
+      if (this.remainingCrystals <= 0) {
+        this.remainingCrystals = 0;
+        this.finished = true;
+        if (!this.headless) {
+          this.events.push({ kind: 'clear', combo: this.combo, time: this.time });
+        }
+        return;
+      }
+
+      const spawnedThisTick = [];
+
+      for (const orb of this.orbs) {
+        if (!orb.alive) continue;
+        orb.age += dt;
+
+        // Segurança anti-loop infinito em órbitas fechadas
+        if (orb.age > 11.5) {
+          orb.alive = false;
+          continue;
+        }
+
+        // Atualiza cooldowns de contato por entidade
+        for (const k in orb.cooldowns) {
+          orb.cooldowns[k] -= dt;
+          if (orb.cooldowns[k] <= 0) delete orb.cooldowns[k];
+        }
+
+        // 1. Forças contínuas (Vórtices gravitacionais)
+        for (const e of this.entities) {
+          if (e.type !== 'vortex') continue;
+          const dx = e.x - orb.x;
+          const dy = e.y - orb.y;
+          const dSq = dx * dx + dy * dy;
+          const pullR = e.pullR || 92;
+          if (dSq < pullR * pullR && dSq > 16) {
+            const d = Math.sqrt(dSq);
+            const falloff = 1 - d / pullR;
+            const nx = dx / d;
+            const ny = dy / d;
+            const spin = e.spin || 1;
+            const pull = (e.strength || 760) * falloff;
+            const swirl = pull * 0.42 * spin;
+            orb.vx += (nx * pull - ny * swirl) * dt;
+            orb.vy += (ny * pull + nx * swirl) * dt;
+            // Normaliza velocidade de volta à faixa energética
+            const sp = Math.hypot(orb.vx, orb.vy);
+            if (sp > 1e-3) {
+              const targetSp = ORB_SPEED * 1.03;
+              orb.vx = (orb.vx / sp) * targetSp;
+              orb.vy = (orb.vy / sp) * targetSp;
+            }
+          }
+        }
+
+        // 2. Integração de posição
+        orb.x += orb.vx * dt;
+        orb.y += orb.vy * dt;
+
+        // 3. Colisão com paredes da arena
+        let hitWall = false;
+        let wallX = orb.x;
+        let wallY = orb.y;
+        if (orb.x - orb.r < 0) {
+          orb.x = orb.r;
+          orb.vx = Math.abs(orb.vx);
+          hitWall = true;
+          wallX = 0;
+        } else if (orb.x + orb.r > W) {
+          orb.x = W - orb.r;
+          orb.vx = -Math.abs(orb.vx);
+          hitWall = true;
+          wallX = W;
+        }
+        if (orb.y - orb.r < 0) {
+          orb.y = orb.r;
+          orb.vy = Math.abs(orb.vy);
+          hitWall = true;
+          wallY = 0;
+        } else if (orb.y + orb.r > H) {
+          orb.y = H - orb.r;
+          orb.vy = -Math.abs(orb.vy);
+          hitWall = true;
+          wallY = H;
+        }
+
+        if (hitWall) {
+          orb.bouncesLeft -= 1;
+          this.wallBouncesTotal++;
+          if (!this.headless) {
+            this.events.push({ kind: 'wall', x: wallX, y: wallY, bouncesLeft: orb.bouncesLeft });
+          }
+          if (orb.bouncesLeft < 0) {
+            orb.alive = false;
+            if (!this.headless) {
+              this.events.push({ kind: 'orb_fade', x: orb.x, y: orb.y });
+            }
+            continue;
+          }
+        }
+
+        // 4. Interação com entidades do tabuleiro
+        for (const e of this.entities) {
+          if (e.type === 'crystal') {
+            if (!e.alive) continue;
+            const dx = orb.x - e.x;
+            const dy = orb.y - e.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = orb.r + e.r;
+
+            // Registra quase-acerto dramático quando falta só 1 cristal!
+            if (this.remainingCrystals === 1) {
+              const gap = Math.max(0, dist - minDist);
+              if (gap < this.closestMissDist) this.closestMissDist = gap;
+            }
+
+            if (dist <= minDist) {
+              const nx = dist > 1e-4 ? dx / dist : 0;
+              const ny = dist > 1e-4 ? dy / dist : -1;
+              orb.x = e.x + nx * (minDist + 0.4);
+              orb.y = e.y + ny * (minDist + 0.4);
+              const dot = orb.vx * nx + orb.vy * ny;
+              if (dot < 0) {
+                orb.vx -= 2 * dot * nx;
+                orb.vy -= 2 * dot * ny;
+              }
+
+              if (!orb.cooldowns[e.id]) {
+                orb.cooldowns[e.id] = 0.04;
+                e.hp -= 1;
+                this.combo++;
+                if (e.hp <= 0) {
+                  e.alive = false;
+                  this.remainingCrystals--;
+                  // Recompensa de momentum: a cada 5 cristais quebrados, recupera +1 fôlego de parede (máx 6)
+                  if (this.combo % 5 === 0) {
+                    orb.bouncesLeft = Math.min(6, orb.bouncesLeft + 1);
+                  }
+                  if (!this.headless) {
+                    this.events.push({
+                      kind: 'crystal_break',
+                      x: e.x,
+                      y: e.y,
+                      r: e.r,
+                      tier: e.maxHp,
+                      combo: this.combo
+                    });
+                  }
+                } else if (!this.headless) {
+                  this.events.push({
+                    kind: 'crystal_hit',
+                    x: e.x,
+                    y: e.y,
+                    r: e.r,
+                    hp: e.hp,
+                    combo: this.combo
+                  });
+                }
+              }
+            }
+          } else if (e.type === 'bomb') {
+            if (!e.alive) continue;
+            const dx = orb.x - e.x;
+            const dy = orb.y - e.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist <= orb.r + e.r) {
+              this.detonateBomb(e, 0);
+            }
+          } else if (e.type === 'portal') {
+            if (e.charges <= 0 || orb.cooldowns[e.id]) continue;
+            const dx = orb.x - e.x;
+            const dy = orb.y - e.y;
+            if (dx * dx + dy * dy <= (orb.r + e.r) ** 2) {
+              e.charges -= 1;
+              orb.cooldowns[e.id] = 0.24;
+              const cdCopy = Object.assign({}, orb.cooldowns);
+              const freshBounces = Math.min(6, Math.max(orb.bouncesLeft, 3) + 1);
+              orb.bouncesLeft = freshBounces;
+
+              if (e.mult === 3) {
+                const left = rotateVec(orb.vx, orb.vy, -0.25);
+                const right = rotateVec(orb.vx, orb.vy, 0.25);
+                spawnedThisTick.push({ x: orb.x, y: orb.y, vx: left.vx, vy: left.vy, b: freshBounces, cd: cdCopy });
+                spawnedThisTick.push({ x: orb.x, y: orb.y, vx: right.vx, vy: right.vy, b: freshBounces, cd: cdCopy });
+              } else {
+                const left = rotateVec(orb.vx, orb.vy, -0.14);
+                const right = rotateVec(orb.vx, orb.vy, 0.14);
+                orb.vx = left.vx;
+                orb.vy = left.vy;
+                spawnedThisTick.push({ x: orb.x, y: orb.y, vx: right.vx, vy: right.vy, b: freshBounces, cd: cdCopy });
+              }
+
+              if (!this.headless) {
+                this.events.push({ kind: 'portal', x: e.x, y: e.y, mult: e.mult, chargesLeft: e.charges });
+              }
+            }
+          } else if (e.type === 'boost') {
+            if (!e.alive) continue;
+            const dx = orb.x - e.x;
+            const dy = orb.y - e.y;
+            if (dx * dx + dy * dy <= (orb.r + e.r) ** 2) {
+              e.alive = false;
+              for (const o of this.orbs) {
+                if (o.alive) o.bouncesLeft = Math.min(11, o.bouncesLeft + (e.bonus || 2));
+              }
+              if (!this.headless) {
+                this.events.push({ kind: 'boost', x: e.x, y: e.y, bonus: e.bonus || 2 });
+              }
+            }
+          } else if (e.type === 'bumper') {
+            const cp = closestPointOnSegment(orb.x, orb.y, e.x1, e.y1, e.x2, e.y2);
+            const dx = orb.x - cp.x;
+            const dy = orb.y - cp.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = orb.r + (e.r || 8);
+            if (dist <= minDist) {
+              const nx = dist > 1e-4 ? dx / dist : 0;
+              const ny = dist > 1e-4 ? dy / dist : -1;
+              orb.x = cp.x + nx * (minDist + 0.5);
+              orb.y = cp.y + ny * (minDist + 0.5);
+              const dot = orb.vx * nx + orb.vy * ny;
+              if (dot < 0) {
+                orb.vx -= 2 * dot * nx;
+                orb.vy -= 2 * dot * ny;
+                if (!this.headless && !orb.cooldowns[e.id]) {
+                  orb.cooldowns[e.id] = 0.05;
+                  this.events.push({ kind: 'bumper', x: cp.x, y: cp.y });
+                }
+              }
+            }
+          }
+        }
+
+        // Registra trilha visual
+        if (!this.headless && orb.trail) {
+          const last = orb.trail[orb.trail.length - 1];
+          if (!last || (orb.x - last.x) ** 2 + (orb.y - last.y) ** 2 > 14) {
+            orb.trail.push({ x: orb.x, y: orb.y });
+            if (orb.trail.length > 16) orb.trail.shift();
+          }
+        }
+      }
+
+      for (const s of spawnedThisTick) {
+        this.spawnOrb(s.x, s.y, s.vx, s.vy, s.b, s.cd);
+      }
+
+      // Verifica término
+      if (this.remainingCrystals <= 0) {
+        this.remainingCrystals = 0;
+        this.finished = true;
+        if (!this.headless) {
+          this.events.push({ kind: 'clear', combo: this.combo, time: this.time });
+        }
+        return;
+      }
+
+      const anyOrbAlive = this.orbs.some((o) => o.alive);
+      if (!anyOrbAlive && this.pendingBombs.length === 0) {
+        this.finished = true;
+        if (!this.headless) {
+          this.events.push({
+            kind: 'fail',
+            remaining: this.remainingCrystals,
+            total: this.totalCrystals,
+            closestMissDist: this.closestMissDist
+          });
+        }
+      }
+    }
+
+    stepFrame(frameDt) {
+      const clamped = Math.min(0.05, frameDt);
+      const steps = Math.max(1, Math.round(clamped / SUB_DT));
+      const dt = clamped / steps;
+      for (let i = 0; i < steps; i++) {
+        this.stepSub(dt);
+        if (this.finished) break;
+      }
+    }
+
+    // Detecta momento cinematográfico: falta 1 cristal e um orbe está indo direto nele!
+    shouldSlowMo() {
+      if (this.finished || this.remainingCrystals !== 1) return null;
+      const lastCrystal = this.entities.find((e) => e.type === 'crystal' && e.alive);
+      if (!lastCrystal) return null;
+      for (const orb of this.orbs) {
+        if (!orb.alive) continue;
+        const dx = lastCrystal.x - orb.x;
+        const dy = lastCrystal.y - orb.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 105 && dist > lastCrystal.r + orb.r) {
+          const closing = (orb.vx * dx + orb.vy * dy) / dist;
+          if (closing > 280) {
+            return { target: lastCrystal, orb, dist };
+          }
+        }
+      }
+      return null;
+    }
+  }
+
+  // Traça a linha pontilhada de mira usando exatamente a mesma geometria da física!
+  UTS.computeAimPreview = function (entities, angleRad, maxLength = 430, maxBounces = 2) {
+    const a = clamp(angleRad, -Math.PI + 0.14, -0.14);
+    let x = UTS.LAUNCHER_X;
+    let y = UTS.LAUNCHER_Y;
+    let vx = Math.cos(a) * ORB_SPEED;
+    let vy = Math.sin(a) * ORB_SPEED;
+    const pts = [{ x, y }];
+    let traveled = 0;
+    let bounces = 0;
+    const dt = 1 / 240;
+
+    for (let step = 0; step < 360; step++) {
+      // Vórtices também curvam a prévia honestamente!
+      for (const e of entities) {
+        if (e.type !== 'vortex') continue;
+        const dx = e.x - x;
+        const dy = e.y - y;
+        const dSq = dx * dx + dy * dy;
+        const pullR = e.pullR || 92;
+        if (dSq < pullR * pullR && dSq > 16) {
+          const d = Math.sqrt(dSq);
+          const falloff = 1 - d / pullR;
+          const nx = dx / d;
+          const ny = dy / d;
+          const spin = e.spin || 1;
+          const pull = (e.strength || 760) * falloff;
+          const swirl = pull * 0.42 * spin;
+          vx += (nx * pull - ny * swirl) * dt;
+          vy += (ny * pull + nx * swirl) * dt;
+          const sp = Math.hypot(vx, vy);
+          if (sp > 1e-3) {
+            vx = (vx / sp) * (ORB_SPEED * 1.03);
+            vy = (vy / sp) * (ORB_SPEED * 1.03);
+          }
+        }
+      }
+
+      const nxPos = x + vx * dt;
+      const nyPos = y + vy * dt;
+      traveled += Math.hypot(nxPos - x, nyPos - y);
+      x = nxPos;
+      y = nyPos;
+
+      let bounced = false;
+      if (x - ORB_R < 0) { x = ORB_R; vx = Math.abs(vx); bounced = true; }
+      else if (x + ORB_R > W) { x = W - ORB_R; vx = -Math.abs(vx); bounced = true; }
+      if (y - ORB_R < 0) { y = ORB_R; vy = Math.abs(vy); bounced = true; }
+      else if (y + ORB_R > H) { y = H - ORB_R; vy = -Math.abs(vy); bounced = true; }
+
+      for (const e of entities) {
+        if (e.type === 'bumper') {
+          const cp = closestPointOnSegment(x, y, e.x1, e.y1, e.x2, e.y2);
+          const dx = x - cp.x;
+          const dy = y - cp.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = ORB_R + (e.r || 8);
+          if (dist <= minDist) {
+            const nx = dist > 1e-4 ? dx / dist : 0;
+            const ny = dist > 1e-4 ? dy / dist : -1;
+            x = cp.x + nx * (minDist + 0.5);
+            y = cp.y + ny * (minDist + 0.5);
+            const dot = vx * nx + vy * ny;
+            if (dot < 0) {
+              vx -= 2 * dot * nx;
+              vy -= 2 * dot * ny;
+              bounced = true;
+            }
+          }
+        } else if (e.type === 'crystal' || e.type === 'bomb' || e.type === 'portal') {
+          const dx = x - e.x;
+          const dy = y - e.y;
+          if (dx * dx + dy * dy <= (ORB_R + e.r) ** 2) {
+            pts.push({ x, y, hitType: e.type });
+            return pts;
+          }
+        }
+      }
+
+      if (step % 3 === 0 || bounced) {
+        pts.push({ x, y, bounce: bounced });
+      }
+      if (bounced) {
+        bounces++;
+        if (bounces > maxBounces) break;
+      }
+      if (traveled >= maxLength) break;
+    }
+
+    return pts;
+  };
+
+  // Simula 1 ângulo completo em modo headless em < 0.2ms para garantir que toda arena tem solução 100%!
+  UTS.simulateHeadless = function (level, angleRad) {
+    const sim = new ArenaSimulation(level, true);
+    sim.fire(angleRad);
+    let guard = 0;
+    while (!sim.finished && guard < 2600) {
+      sim.stepSub(SUB_DT);
+      guard++;
+    }
+    return {
+      cleared: sim.remainingCrystals === 0,
+      clearedRatio: sim.totalCrystals > 0 ? (sim.totalCrystals - sim.remainingCrystals) / sim.totalCrystals : 1,
+      remaining: sim.remainingCrystals,
+      combo: sim.combo,
+      unhitIds: sim.entities.filter((e) => e.type === 'crystal' && e.alive).map((e) => e.id)
+    };
+  };
+
+  UTS.ArenaSimulation = ArenaSimulation;
+})();
