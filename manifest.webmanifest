@@ -1,6 +1,6 @@
 {
-  "name": "Um Tiro Só — Reação em Cadeia",
-  "short_name": "Um Tiro Só",
+  "name": "One Shot - Um Tiro Só",
+  "short_name": "One Shot",
   "description": "1 único disparo para multiplicar em portais ×3, detonar ondas de choque em dominó e limpar 100% dos cristais!",
   "start_url": "./index.html",
   "display": "standalone",
