@@ -466,21 +466,52 @@
     btns.forEach((b) => b.classList.toggle('active', b.getAttribute('data-tool') === session.sandboxTool));
   }
 
-  // Ponte opcional de Anúncio Premiado AdMob (com fallback web instantâneo)
-  async function runRewardedPlacement(label) {
+  // Ponte oficial de Anúncio Premiado Google AdMob (@capacitor-community/admob v6)
+  let admobInitialized = false;
+  async function initAdMobIfNative() {
+    if (admobInitialized) return;
+    if (!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) return;
+    const admob = window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
+    if (!admob || !admob.initialize) return;
+    try {
+      await admob.initialize({
+        initializeForTesting: !!UTS.ADMOB.IS_TESTING
+      });
+      admobInitialized = true;
+      // Pré-carrega o anúncio de Ressuscitar em segundo plano para abrir sem atraso
+      if (admob.prepareRewardVideoAd) {
+        admob.prepareRewardVideoAd({
+          adId: UTS.ADMOB.REWARDED_EXTRA_LIFE_ID,
+          isTesting: !!UTS.ADMOB.IS_TESTING
+        }).catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  async function runRewardedPlacement(label, placement = 'revive') {
     if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
       const admob = window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
       if (admob && admob.prepareRewardVideoAd && admob.showRewardVideoAd) {
         try {
+          await initAdMobIfNative();
+          const adId = placement === 'hint'
+            ? UTS.ADMOB.REWARDED_HINT_ID
+            : UTS.ADMOB.REWARDED_EXTRA_LIFE_ID;
+          showToast('Carregando anúncio premiado…', 1800);
           await admob.prepareRewardVideoAd({
-            adId: UTS.ADMOB.REWARDED_EXTRA_LIFE_ID,
-            isTesting: UTS.ADMOB.IS_TESTING
+            adId,
+            isTesting: !!UTS.ADMOB.IS_TESTING
           });
-          await admob.showRewardVideoAd();
-          return true;
+          const reward = await admob.showRewardVideoAd();
+          if (reward && (reward.amount > 0 || reward.type)) {
+            showToast(`${label} liberado!`);
+            return true;
+          }
+          showToast('Assista ao anúncio até o fim para receber o bônus.');
+          return false;
         } catch (_) {
-          showToast('Anúncio indisponível no momento — bônus liberado!');
-          return true;
+          showToast('Anúncio indisponível no momento — tente novamente.');
+          return false;
         }
       }
     }
@@ -760,7 +791,8 @@
           };
           el.btnResHint.classList.remove('hidden');
           el.btnResHint.onclick = async () => {
-            await runRewardedPlacement('Dica de Ângulo');
+            const ok = await runRewardedPlacement('Dica de Ângulo', 'hint');
+            if (!ok) return;
             session.showHint = true;
             el.modalResult.classList.add('hidden');
             loadLevelIntoSession(session.level);
@@ -779,7 +811,7 @@
           if (!session.reviveUsedThisStage) {
             el.btnResRevive.classList.remove('hidden');
             el.btnResRevive.onclick = async () => {
-              const ok = await runRewardedPlacement('+1 Vida Extra');
+              const ok = await runRewardedPlacement('+1 Vida Extra', 'revive');
               if (ok) {
                 session.reviveUsedThisStage = true;
                 session.lives = 1;
@@ -861,7 +893,8 @@
           };
           el.btnResHint.classList.remove('hidden');
           el.btnResHint.onclick = async () => {
-            await runRewardedPlacement('Dica de Ângulo');
+            const ok = await runRewardedPlacement('Dica de Ângulo', 'hint');
+            if (!ok) return;
             session.showHint = true;
             el.modalResult.classList.add('hidden');
             loadLevelIntoSession(session.level);
@@ -878,7 +911,7 @@
           if (!session.reviveUsedThisStage) {
             el.btnResRevive.classList.remove('hidden');
             el.btnResRevive.onclick = async () => {
-              const ok = await runRewardedPlacement('+1 Vida Extra');
+              const ok = await runRewardedPlacement('+1 Vida Extra', 'revive');
               if (ok) {
                 session.reviveUsedThisStage = true;
                 session.lives = 1;
@@ -1284,7 +1317,8 @@
       showToast('Sem dicas restantes nesta partida!');
       return;
     }
-    await runRewardedPlacement('Zona de Dica');
+    const ok = await runRewardedPlacement('Zona de Dica', 'hint');
+    if (!ok) return;
     session.hintsLeft -= 1;
     session.showHint = true;
     updateHUD();
@@ -1557,6 +1591,7 @@
   // Inicialização (suporta link direto com ?seed=XXXX para desafiar amigos!)
   hydrateStaticIcons();
   applyThemeCSS();
+  initAdMobIfNative();
   const urlSeedRaw = new URLSearchParams(window.location.search).get('seed');
   if (urlSeedRaw && /^[0-9a-fA-F]{1,6}$/.test(urlSeedRaw)) {
     const parsed = parseInt(urlSeedRaw, 16);

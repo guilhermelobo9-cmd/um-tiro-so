@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID || 'ca-app-pub-3940256099942544~3347511713' }}
+      ADMOB_REWARDED_REVIVE_ID: ${{ secrets.ADMOB_REWARDED_REVIVE_ID }}
+      ADMOB_REWARDED_HINT_ID: ${{ secrets.ADMOB_REWARDED_HINT_ID }}
       KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -50,6 +52,22 @@ jobs:
 
       - name: Instalar dependências
         run: npm install
+
+      - name: Injetar IDs reais do AdMob em produção (se configurados nos Secrets)
+        run: |
+          if [ -n "$ADMOB_REWARDED_REVIVE_ID" ]; then
+            node -e "
+              const fs = require('fs');
+              let s = fs.readFileSync('js/config.js', 'utf8');
+              s = s.replace(/IS_TESTING:\s*true/, 'IS_TESTING: false');
+              s = s.replace(/APP_ID:\s*'[^']+'/, \"APP_ID: '\" + process.env.ADMOB_APP_ID + \"'\");
+              s = s.replace(/REWARDED_EXTRA_LIFE_ID:\s*'[^']+'/, \"REWARDED_EXTRA_LIFE_ID: '\" + process.env.ADMOB_REWARDED_REVIVE_ID + \"'\");
+              const hintId = process.env.ADMOB_REWARDED_HINT_ID || process.env.ADMOB_REWARDED_REVIVE_ID;
+              s = s.replace(/REWARDED_HINT_ID:\s*'[^']+'/, \"REWARDED_HINT_ID: '\" + hintId + \"'\");
+              fs.writeFileSync('js/config.js', s);
+              console.log('AdMob producao configurado com sucesso!');
+            "
+          fi
 
       - name: Gerar pasta www e projeto Android (Capacitor)
         run: |
