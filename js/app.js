@@ -52,6 +52,20 @@
     btnHome: document.getElementById('btn-home'),
     btnRec: document.getElementById('btn-rec'),
     recLabel: document.getElementById('rec-label'),
+    btnHelp: document.getElementById('btn-help'),
+    btnSeed: document.getElementById('btn-seed'),
+    megaProgWrap: document.getElementById('mega-progress-wrap'),
+    megaProgFill: document.getElementById('mega-progress-fill'),
+    megaProgMarker: document.getElementById('mega-progress-marker'),
+    megaProgLabel: document.getElementById('mega-progress-label'),
+    modalHelp: document.getElementById('modal-help'),
+    btnCloseHelp: document.getElementById('btn-close-help'),
+    modalSeed: document.getElementById('modal-seed'),
+    btnCloseSeed: document.getElementById('btn-close-seed'),
+    seedCurrentDisplay: document.getElementById('seed-current-display'),
+    btnCopySeed: document.getElementById('btn-copy-seed'),
+    inputSeed: document.getElementById('input-seed'),
+    btnLoadSeed: document.getElementById('btn-load-seed'),
     btnPhotophobia: document.getElementById('btn-photophobia'),
     btnSound: document.getElementById('btn-sound'),
     btnTurbo: document.getElementById('btn-turbo'),
@@ -127,6 +141,8 @@
     level: null,
     sim: null,
     aimAngle: -Math.PI / 2,
+    lastAimAngle: null,
+    preloadedMega: null,
     isPointerAiming: false,
     isSandboxPainting: false,
     aimCancelling: false,
@@ -196,8 +212,7 @@
       el.livesLbl.textContent = 'VIDAS';
       el.lives.textContent = '♥'.repeat(Math.max(0, session.lives)) + '♡'.repeat(Math.max(0, UTS.MAX_LIVES - session.lives));
     } else if (session.mode === 'procedural') {
-      const sc = session.level.seedCode ? ` #${session.level.seedCode}` : '';
-      el.modePill.textContent = `🎲 PROCEDURAL • MAPA ${session.stageNum}${sc}`;
+      el.modePill.textContent = `🎲 PROCEDURAL • MAPA ${session.stageNum}`;
       el.livesLbl.textContent = 'VIDAS';
       el.lives.textContent = '♥'.repeat(Math.max(0, session.lives)) + '♡'.repeat(Math.max(0, UTS.MAX_LIVES - session.lives));
     } else if (session.mode === 'demolition') {
@@ -231,6 +246,34 @@
     el.combo.textContent = `×${session.sim.combo}`;
     el.score.textContent = String(session.score);
     el.btnFire.disabled = session.sim.shotFired;
+
+    // Botão Seed no Modo Procedural
+    if (el.btnSeed) {
+      if (session.mode === 'procedural' && session.level.seedCode) {
+        el.btnSeed.classList.remove('hidden');
+        el.btnSeed.textContent = `🎲 #${session.level.seedCode}`;
+      } else {
+        el.btnSeed.classList.add('hidden');
+      }
+    }
+
+    // Barra de Meta ao Vivo na Demolição Total
+    if (el.megaProgWrap) {
+      if (session.mode === 'demolition') {
+        el.megaProgWrap.classList.remove('hidden');
+        const reqPct = session.level.passPct || 85;
+        const curPct = session.sim.totalCrystals > 0
+          ? Math.round((clearedNow / session.sim.totalCrystals) * 100)
+          : 0;
+        el.megaProgFill.style.width = `${curPct}%`;
+        el.megaProgFill.classList.toggle('goal-met', curPct >= reqPct);
+        el.megaProgMarker.style.left = `${reqPct}%`;
+        el.megaProgLabel.textContent = `${curPct}% / ${reqPct}%`;
+      } else {
+        el.megaProgWrap.classList.add('hidden');
+      }
+    }
+
     if (el.btnHint) {
       el.btnHint.textContent = session.mode === 'sandbox'
         ? '💡 Livre'
@@ -240,8 +283,9 @@
     }
   }
 
-  function loadLevelIntoSession(level) {
+  function loadLevelIntoSession(level, isRetry = false) {
     session.level = level;
+    if (!isRetry) session.lastAimAngle = null;
     session.sim = new UTS.ArenaSimulation(level, false);
     session.turbo = false;
     session.hitStopTimer = 0;
@@ -271,19 +315,36 @@
     loadLevelIntoSession(UTS.Levels.getCampaignStage(1));
   }
 
-  // Gera a onda (pode levar 1-3s validando a física) depois de pintar o aviso na tela
+  // Carrega onda instantaneamente se já pré-gerada em segundo plano!
   function loadDemolitionWaveAsync(waveNum) {
-    showToast(`Gerando Onda ${waveNum}… calculando trajetórias`, 4000);
+    if (session.preloadedMega && session.preloadedMega.wave === waveNum) {
+      const cached = session.preloadedMega.level;
+      session.preloadedMega = null;
+      loadLevelIntoSession(cached);
+      return;
+    }
+    showToast(`Gerando Onda ${waveNum}…`, 3000);
     el.btnFire.disabled = true;
     requestAnimationFrame(() => {
       setTimeout(() => {
         const lv = UTS.Levels.getDemolitionStage(waveNum);
         if (session.mode === 'demolition' && session.stageNum === waveNum) {
           loadLevelIntoSession(lv);
-          showToast(`Onda ${waveNum} pronta — 5 micro-bolinhas por disparo!`);
         }
-      }, 30);
+      }, 24);
     });
+  }
+
+  function preloadNextDemolitionWave(nextWave) {
+    if (session.preloadedMega && session.preloadedMega.wave === nextWave) return;
+    setTimeout(() => {
+      if (session.mode === 'demolition' && !session.preloadedMega) {
+        session.preloadedMega = {
+          wave: nextWave,
+          level: UTS.Levels.getDemolitionStage(nextWave)
+        };
+      }
+    }, 320);
   }
 
   function startDemolition() {
@@ -295,13 +356,14 @@
     session.hintsLeft = 2;
     session.showHint = false;
     session.reviveUsedThisStage = false;
+    session.preloadedMega = null;
     el.sandboxToolbar.classList.add('hidden');
     el.modalHome.classList.add('hidden');
     el.modalResult.classList.add('hidden');
     loadDemolitionWaveAsync(1);
   }
 
-  function startProcedural() {
+  function startProcedural(customSeed = null) {
     session.mode = 'procedural';
     session.stageNum = 1;
     session.lives = UTS.MAX_LIVES;
@@ -310,7 +372,9 @@
     session.hintsLeft = 2;
     session.showHint = false;
     session.reviveUsedThisStage = false;
-    session.procRunSeed = ((Date.now() ^ Math.floor(Math.random() * 0xFFFFFF)) >>> 0) || 1337;
+    session.procRunSeed = customSeed !== null
+      ? (customSeed >>> 0)
+      : (((Date.now() ^ Math.floor(Math.random() * 0xFFFFFF)) >>> 0) || 1337);
     el.sandboxToolbar.classList.add('hidden');
     el.modalHome.classList.add('hidden');
     el.modalResult.classList.add('hidden');
@@ -380,7 +444,9 @@
       showToast('Adicione ao menos 1 cristal no Laboratório!');
       return;
     }
+    session.lastAimAngle = session.aimAngle;
     session.sim.fire(session.aimAngle);
+    renderer.triggerRecoil(1.0);
     UTS.audio.playLaunch();
     updateHUD();
 
@@ -473,6 +539,7 @@
         renderer.spawnFloatText(ev.x, ev.y - 12, '✕ ANULADO!', hCol, false);
         UTS.audio.playHazardZap();
       } else if (ev.kind === 'mini_launch') {
+        renderer.triggerRecoil(0.65);
         UTS.audio.playCrystalHit(2, false);
       } else if (ev.kind === 'wall' || ev.kind === 'bumper') {
         UTS.audio.playWallBounce();
@@ -528,6 +595,7 @@
 
     if (cleared) {
       UTS.audio.playVictory();
+      renderer.spawnConfetti(UTS.getPalette(save.themeId, save.colorblind));
     } else {
       UTS.audio.playNearMiss();
     }
@@ -588,7 +656,7 @@
           el.btnResNext.textContent = 'TENTAR DE NOVO ↺';
           el.btnResNext.onclick = () => {
             el.modalResult.classList.add('hidden');
-            loadLevelIntoSession(session.level);
+            loadLevelIntoSession(session.level, true);
           };
           el.btnResHint.classList.remove('hidden');
           el.btnResHint.onclick = async () => {
@@ -643,6 +711,7 @@
 
       if (passedWave) {
         UTS.audio.playVictory();
+        preloadNextDemolitionWave(session.stageNum + 1);
         session.score += megaPoints;
         save.bestMegaScore = Math.max(save.bestMegaScore || 0, session.score);
         save.bestMegaWave = Math.max(save.bestMegaWave || 1, session.stageNum + 1);
@@ -688,7 +757,7 @@
           el.btnResNext.textContent = 'TENTAR DE NOVO ↺';
           el.btnResNext.onclick = () => {
             el.modalResult.classList.add('hidden');
-            loadLevelIntoSession(session.level);
+            loadLevelIntoSession(session.level, true);
           };
           el.btnResHint.classList.remove('hidden');
           el.btnResHint.onclick = async () => {
@@ -1093,6 +1162,44 @@
     };
   }
 
+  if (el.btnHelp && el.modalHelp) {
+    el.btnHelp.onclick = () => el.modalHelp.classList.remove('hidden');
+    el.btnCloseHelp.onclick = () => el.modalHelp.classList.add('hidden');
+  }
+
+  if (el.btnSeed && el.modalSeed) {
+    el.btnSeed.onclick = () => {
+      const code = (session.level && session.level.seedCode) || '0000';
+      el.seedCurrentDisplay.textContent = `#${code}`;
+      el.inputSeed.value = '';
+      el.modalSeed.classList.remove('hidden');
+    };
+    el.btnCloseSeed.onclick = () => el.modalSeed.classList.add('hidden');
+    el.btnCopySeed.onclick = async () => {
+      const code = (session.level && session.level.seedCode) || '0000';
+      const url = `https://guilhermelobo9-cmd.github.io/um-tiro-so/?seed=${code}`;
+      try {
+        await navigator.clipboard.writeText(`🎲 Desafio no Um Tiro Só — Seed #${code}\n${url}`);
+        showToast(`Link da Seed #${code} copiado!`);
+      } catch (_) {
+        showToast(`Seed #${code} pronta!`);
+      }
+    };
+    el.btnLoadSeed.onclick = () => {
+      const raw = (el.inputSeed.value || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase();
+      if (!raw) {
+        showToast('Digite um código hexadecimal (ex: EB4E)');
+        return;
+      }
+      const parsed = parseInt(raw, 16);
+      el.modalSeed.classList.add('hidden');
+      // Ajusta o runSeed para que o Mapa 1 gere exatamente a seed digitada!
+      const adjustedRunSeed = ((parsed ^ Math.imul(1, 0x9E3779B9)) >>> 0);
+      startProcedural(adjustedRunSeed);
+      showToast(`Mapa carregado com Seed #${raw.padStart(4, '0').slice(-4)}!`);
+    };
+  }
+
   el.btnOpenThemes.onclick = () => {
     renderThemeModal();
     el.modalThemes.classList.remove('hidden');
@@ -1220,6 +1327,7 @@
       orbSkin: save.orbSkin || 'classic',
       fever: isFever,
       aimAngle: session.aimAngle,
+      lastAimAngle: session.lastAimAngle,
       aimPoints,
       aimCancelling: session.aimCancelling,
       showHint: session.showHint,
@@ -1230,10 +1338,18 @@
     requestAnimationFrame(loop);
   }
 
-  // Inicialização
+  // Inicialização (suporta link direto com ?seed=XXXX para desafiar amigos!)
   applyThemeCSS();
-  loadLevelIntoSession(UTS.Levels.getCampaignStage(1));
-  openHomeModal();
+  const urlSeedRaw = new URLSearchParams(window.location.search).get('seed');
+  if (urlSeedRaw && /^[0-9a-fA-F]{1,6}$/.test(urlSeedRaw)) {
+    const parsed = parseInt(urlSeedRaw, 16);
+    const adjustedRunSeed = ((parsed ^ Math.imul(1, 0x9E3779B9)) >>> 0);
+    startProcedural(adjustedRunSeed);
+    showToast(`Seed #${urlSeedRaw.toUpperCase().padStart(4, '0').slice(-4)} carregada!`);
+  } else {
+    loadLevelIntoSession(UTS.Levels.getCampaignStage(1));
+    openHomeModal();
+  }
   requestAnimationFrame(loop);
 
   // Registro opcional de Service Worker PWA

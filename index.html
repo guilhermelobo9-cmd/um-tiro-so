@@ -29,6 +29,9 @@
         <button id="btn-rec" class="pill-btn rec-btn" title="Gravar clipe WebM para TikTok/Reels" aria-label="Gravar Replay">
           <span class="rec-dot"></span><span id="rec-label">REC</span>
         </button>
+        <button id="btn-help" class="icon-btn" title="Legenda das peças" aria-label="Abrir legenda das peças">
+          ?
+        </button>
         <button id="btn-photophobia" class="icon-btn" title="Alternar Modo Fotofobia (Baixo Brilho)" aria-label="Alternar Modo Fotofobia">
           🌙
         </button>
@@ -62,7 +65,17 @@
     <div class="stage-subtitle-bar">
       <span class="diff-pill" id="hud-diff-pill">★☆☆☆ AQUECIMENTO</span>
       <span id="hud-subtitle" class="subtitle-text">Arraste na arena para mirar • Solte para disparar!</span>
+      <button id="btn-seed" class="seed-btn hidden" type="button" title="Copiar ou inserir Seed Procedural">🎲 #0000</button>
       <button id="btn-turbo" class="turbo-btn hidden" type="button">⏩ 2.5×</button>
+    </div>
+
+    <!-- Barra de Meta ao Vivo (Modo Demolição Total) -->
+    <div id="mega-progress-wrap" class="mega-progress-wrap hidden" aria-label="Progresso da meta de destruição">
+      <div class="mega-progress-track">
+        <div id="mega-progress-fill" class="mega-progress-fill" style="width:0%"></div>
+        <div id="mega-progress-marker" class="mega-progress-marker" style="left:85%"></div>
+      </div>
+      <span id="mega-progress-label" class="mega-progress-label">0% / 85%</span>
     </div>
 
     <!-- Área Central do Canvas HiDPI -->
@@ -197,6 +210,44 @@
         <div id="skin-list" class="theme-list"></div>
         <div class="section-mini-label">TEMAS DA ARENA</div>
         <div id="theme-list" class="theme-list"></div>
+      </div>
+    </div>
+
+    <!-- Modal de Legenda Rápida das Peças -->
+    <div id="modal-help" class="modal-backdrop hidden">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <div class="modal-header-inline">
+          <h3 id="help-title">Guia Rápido das Peças</h3>
+          <button id="btn-close-help" class="icon-btn" type="button" aria-label="Fechar">✕</button>
+        </div>
+        <div class="legend-grid">
+          <div class="legend-item"><span>◆</span><div><strong>Cristais (1, 2 ou 3)</strong><small>Alvos da arena. Dourado exige 2 toques, roxo exige 3.</small></div></div>
+          <div class="legend-item"><span>×3</span><div><strong>Portais Multiplicadores</strong><small>Dividem cada orbe em 2 ou 3 clones em leque.</small></div></div>
+          <div class="legend-item"><span>✺</span><div><strong>Bombas de Choque</strong><small>Explodem em área e detonam bombas vizinhas em dominó.</small></div></div>
+          <div class="legend-item"><span>⚡</span><div><strong>Cristal Relâmpago</strong><small>Dispara um raio elétrico cortando a fileira ou cruz inteira.</small></div></div>
+          <div class="legend-item"><span>◎</span><div><strong>Vórtice Gravitacional</strong><small>Curva a trajetória dos orbes ao redor de escudos.</small></div></div>
+          <div class="legend-item"><span>✕</span><div><strong>Anulador Vermelho</strong><small>Perigo! Destrói instantaneamente qualquer orbe que tocar.</small></div></div>
+          <div class="legend-item"><span>👑</span><div><strong>Núcleo Chefe</strong><small>Alvo blindado com barra circular de vida — explode em Supernova!</small></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de Seed Procedural (Copiar / Desafiar Amigo) -->
+    <div id="modal-seed" class="modal-backdrop hidden">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="seed-title">
+        <div class="modal-header-inline">
+          <h3 id="seed-title">🎲 Desafio por Seed</h3>
+          <button id="btn-close-seed" class="icon-btn" type="button" aria-label="Fechar">✕</button>
+        </div>
+        <p class="modal-note">Compartilhe esta Seed para um amigo jogar exatamente o mesmo mapa procedural, ou digite uma Seed recebida:</p>
+        <div class="seed-box">
+          <span id="seed-current-display" class="seed-code-big">#0000</span>
+          <button id="btn-copy-seed" class="ghost-btn" type="button">📋 Copiar Link</button>
+        </div>
+        <div class="seed-input-row">
+          <input id="input-seed" class="seed-input" type="text" maxlength="6" placeholder="Ex: EB4E" autocomplete="off" />
+          <button id="btn-load-seed" class="primary-cta" type="button" style="width:auto;padding:10px 14px;font-size:12.5px">JOGAR SEED</button>
+        </div>
       </div>
     </div>
 

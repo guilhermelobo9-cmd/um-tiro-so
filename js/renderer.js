@@ -43,6 +43,7 @@
       this.floatTexts = [];
       this.shakeTime = 0;
       this.shakeMag = 0;
+      this.recoil = 0;
       this.clock = 0;
       this.slowMoAlpha = 0;
       this.resize();
@@ -79,6 +80,34 @@
       this.floatTexts = [];
       this.shakeTime = 0;
       this.slowMoAlpha = 0;
+    }
+
+    triggerRecoil(amount = 1) {
+      this.recoil = Math.min(1.2, Math.max(this.recoil, amount));
+    }
+
+    spawnConfetti(pal) {
+      const colors = pal.photophobia
+        ? ['#C98A4B', '#6F9E8C', '#D9CFC1', '#957AA6']
+        : ['#00E5FF', '#39FF88', '#FFB800', '#FF3D8B', '#B967FF', '#FFFFFF'];
+      const count = pal.photophobia ? 22 : 46;
+      for (let i = 0; i < count; i++) {
+        if (this.particles.length >= 290) break;
+        const a = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+        const sp = 140 + Math.random() * 240;
+        this.particles.push({
+          x: 60 + Math.random() * (UTS.ARENA_W - 120),
+          y: 120 + Math.random() * 140,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - 40,
+          size: 3.5 + Math.random() * 3.5,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 14,
+          life: 1.25,
+          decay: 0.75 + Math.random() * 0.5,
+          color: colors[i % colors.length]
+        });
+      }
     }
 
     spawnLightningBeam(x, y, dir, color, photophobia = false) {
@@ -147,6 +176,9 @@
       this.clock += dt;
       if (this.shakeTime > 0) {
         this.shakeTime = Math.max(0, this.shakeTime - dt);
+      }
+      if (this.recoil > 0) {
+        this.recoil = Math.max(0, this.recoil - dt * 7.5);
       }
 
       for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -268,8 +300,8 @@
         this.drawAimLaser(ctx, state.aimPoints, pal, state.aimCancelling);
       }
 
-      // Canhão / Lançador na base (exibe bolinhas menores carregadas no modo Demolição!)
-      this.drawLauncher(ctx, state.aimAngle, pal, !state.shotFired, state.orbRadius, state.salvoCount);
+      // Canhão / Lançador na base (exibe bolinhas menores + grau exato + marca do último tiro!)
+      this.drawLauncher(ctx, state.aimAngle, pal, !state.shotFired, state.orbRadius, state.salvoCount, state.lastAimAngle);
 
       // Ondas de choque
       for (const sw of this.shockwaves) {
@@ -670,10 +702,11 @@
       ctx.restore();
     }
 
-    drawLauncher(ctx, angle, pal, ready, orbRadius = 7.5, salvoCount = 1) {
+    drawLauncher(ctx, angle, pal, ready, orbRadius = 7.5, salvoCount = 1, lastAimAngle = null) {
       const x = UTS.LAUNCHER_X;
       const y = UTS.LAUNCHER_Y;
       const isMini = orbRadius < 5.5;
+      const kick = this.recoil * 5.5;
       ctx.save();
 
       // Trilho base sutil
@@ -684,14 +717,28 @@
       ctx.lineTo(296, y + 18);
       ctx.stroke();
 
-      // Torre direcional (cano mais fino para micro-bolinhas!)
+      // Marca sutil do ângulo da tentativa anterior (para correção cirúrgica!)
+      if (ready && typeof lastAimAngle === 'number') {
+        ctx.save();
+        ctx.strokeStyle = pal.muted;
+        ctx.globalAlpha = 0.42;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(lastAimAngle) * 22, y + Math.sin(lastAimAngle) * 22);
+        ctx.lineTo(x + Math.cos(lastAimAngle) * 56, y + Math.sin(lastAimAngle) * 56);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Torre direcional (com recuo suave ao disparar!)
       ctx.translate(x, y);
       ctx.rotate(angle + Math.PI / 2);
 
       ctx.fillStyle = pal.bumperEdge;
       const bw = isMini ? 11 : 16;
       ctx.beginPath();
-      ctx.roundRect(-bw / 2, -24, bw, 24, 4);
+      ctx.roundRect(-bw / 2, -24 + kick, bw, 24, 4);
       ctx.fill();
 
       ctx.restore();
@@ -709,7 +756,6 @@
       if (ready) {
         ctx.fillStyle = pal.orb;
         if (isMini && salvoCount > 1) {
-          // Mostra cluster de micro-bolinhas carregadas prontas para a rajada!
           const miniPts = [[-3.4, -2.5], [3.4, -2.5], [-3.4, 3.2], [3.4, 3.2]];
           for (let i = 0; i < Math.min(salvoCount, miniPts.length); i++) {
             ctx.beginPath();
@@ -721,6 +767,15 @@
           ctx.arc(x, y, Math.max(3.8, orbRadius * 0.86), 0, Math.PI * 2);
           ctx.fill();
         }
+
+        // Leitura do ângulo exato ao lado do canhão (0.0° = reto, -esquerda, +direita)
+        const relDeg = ((angle + Math.PI / 2) * 180) / Math.PI;
+        const sign = relDeg > 0.05 ? '+' : '';
+        ctx.fillStyle = pal.muted;
+        ctx.font = '800 10.5px ui-monospace, SFMono-Regular, monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${sign}${relDeg.toFixed(1)}°`, x + 22, y + 2);
       }
       ctx.restore();
     }

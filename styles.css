@@ -69,6 +69,9 @@ html, body {
   color: var(--accent);
   text-transform: uppercase;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .diff-pill {
@@ -210,6 +213,141 @@ html, body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.seed-btn {
+  background: var(--panel);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mega-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.mega-progress-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--arena-border);
+  position: relative;
+  overflow: visible;
+}
+
+.mega-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.12s linear, background-color 0.2s ease;
+}
+
+.mega-progress-fill.goal-met {
+  background: #39FF88;
+}
+
+.mega-progress-marker {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2.5px;
+  background: #FFB800;
+  border-radius: 2px;
+  transform: translateX(-50%);
+}
+
+.mega-progress-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--muted);
+  white-space: nowrap;
+  min-width: 64px;
+  text-align: right;
+}
+
+.legend-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: var(--panel);
+  border: 1px solid var(--arena-border);
+}
+
+.legend-item > span {
+  width: 28px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.legend-item strong {
+  display: block;
+  font-size: 12.5px;
+}
+
+.legend-item small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.seed-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 13px;
+  background: var(--panel);
+  border: 1px solid var(--arena-border);
+}
+
+.seed-code-big {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+.seed-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.seed-input {
+  flex: 1;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--arena-border);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  outline: none;
+}
+
+.seed-input:focus {
+  border-color: var(--accent);
 }
 
 .turbo-btn {
