@@ -999,10 +999,216 @@
     }, rng);
   }
 
+  // Modo Mapas Procedurais Infinitos: 6 biomas procedurais aleatórios por seed + Chefe a cada 5 mapas!
+  function buildEndlessProceduralStage(mapNum, runSeed) {
+    const seed = ((runSeed >>> 0) ^ Math.imul(mapNum, 0x9E3779B9)) >>> 0;
+    const rng = UTS.mulberry32(seed);
+    _uid = (mapNum + 800) * 200;
+
+    const tier = UTS.getDifficultyTier(mapNum, false);
+    const isBossMap = mapNum % 5 === 0;
+    const biome = isBossMap ? 5 : Math.floor(rng() * 5);
+    const entities = [];
+
+    const tierChance2 = mapNum <= 2 ? 0 : Math.min(0.45, 0.12 + mapNum * 0.025);
+    const tierChance3 = mapNum >= 9 ? Math.min(0.22, (mapNum - 8) * 0.03) : 0;
+
+    function pickHp() {
+      const r = rng();
+      if (r < tierChance3) return 3;
+      if (r < tierChance3 + tierChance2) return 2;
+      return 1;
+    }
+
+    function addFree(ent, gap = 36) {
+      if (ent.type === 'bumper') {
+        entities.push(ent);
+        return true;
+      }
+      if (isSpotFree(entities, ent.x, ent.y, gap)) {
+        entities.push(ent);
+        return true;
+      }
+      return false;
+    }
+
+    let title = `Mapa #${mapNum}`;
+    let subtitle = 'Mapa procedural inédito — 1 tiro para limpar tudo!';
+
+    if (biome === 5) {
+      // Bioma 6: Câmara do Chefe Procedural (Mapas 5, 10, 15...)
+      const bossHp = Math.min(10, 5 + Math.floor(mapNum / 5) * 2);
+      title = `👑 Chefe Procedural #${mapNum}`;
+      subtitle = `Núcleo Chefe (${bossHp} HP) gerado por seed!`;
+      const bY = 128 + Math.round((rng() - 0.5) * 24);
+      entities.push(boss(180, bY, bossHp, 25));
+
+      const shieldY = 315 + Math.round((rng() - 0.5) * 28);
+      entities.push(bumper(138, shieldY, 222, shieldY, 8, tier.allowMoving ? 44 : 0, 1.45));
+      if (tier.allowHazards) addFree(hazard(180, 382, 13.5), 34);
+
+      addFree(portal(96 + Math.round(rng() * 24), 352, 3, 1), 36);
+      addFree(portal(264 - Math.round(rng() * 24), 352, 3, 1), 36);
+      addFree(lightning(108, bY, 'h', 14.5), 36);
+      addFree(lightning(252, bY, 'h', 14.5), 36);
+      addFree(bomb(112, bY + 66, 94), 36);
+      addFree(bomb(248, bY + 66, 94), 36);
+
+      const guardCount = 4 + Math.floor(rng() * 3);
+      for (let g = 0; g < guardCount; g++) {
+        const ox = 46 + Math.round(rng() * 88);
+        const gy = 84 + Math.round(rng() * 145);
+        const hp = pickHp();
+        if (isSpotFree(entities, 180 - ox, gy, 34) && isSpotFree(entities, 180 + ox, gy, 34)) {
+          entities.push(crystal(180 - ox, gy, hp, 15));
+          entities.push(crystal(180 + ox, gy, hp, 15));
+        }
+      }
+    } else if (biome === 0) {
+      // Bioma 1: Arena Relâmpago Procedural (Rede Elétrica ⚡!)
+      title = `⚡ Rede Elétrica #${mapNum}`;
+      subtitle = 'Dispare nos nós ⚡ para cortar linhas inteiras de cristais!';
+      const y1 = 108 + Math.round(rng() * 20);
+      const y2 = 178 + Math.round(rng() * 22);
+      if (mapNum >= 2) entities.push(bumper(140, 326, 220, 326, 8, tier.allowMoving ? 42 : 0, 1.4));
+      if (tier.allowHazards) addFree(hazard(180, 384, 13.5), 34);
+      addFree(portal(106 + Math.round(rng() * 24), 356, 3, 1), 36);
+      addFree(portal(254 - Math.round(rng() * 24), 356, 3, 1), 36);
+      addFree(lightning(180, y1, 'h', 15), 34);
+      addFree(lightning(180, y2, rng() > 0.4 ? 'x' : 'h', 15), 34);
+      addFree(bomb(116, 240, 92), 34);
+      addFree(bomb(244, 240, 92), 34);
+
+      for (const rowY of [y1, y2]) {
+        for (const ox of [54, 108]) {
+          addFree(crystal(180 - ox, rowY, pickHp(), 15), 32);
+          addFree(crystal(180 + ox, rowY, pickHp(), 15), 32);
+        }
+      }
+      for (let k = 0; k < 4; k++) {
+        const cx = 64 + Math.round(rng() * 232);
+        const cy = 74 + Math.round(rng() * 175);
+        addFree(crystal(cx, cy, pickHp(), 15), 34);
+      }
+    } else if (biome === 1) {
+      // Bioma 2: Constelação Espelhada Aleatória
+      title = `Constelação #${mapNum}`;
+      subtitle = 'Geometria simétrica gerada sob medida!';
+      const yShield = 296 + Math.round(rng() * 44);
+      if (mapNum >= 2) entities.push(bumper(136, yShield, 224, yShield, 8, tier.allowMoving ? 46 : 0, 1.5));
+      if (tier.allowHazards) addFree(hazard(180, 382, 13.5), 34);
+      const pOff = 64 + Math.round(rng() * 34);
+      addFree(portal(180 - pOff, 354, rng() > 0.4 ? 3 : 2, 1), 36);
+      addFree(portal(180 + pOff, 354, rng() > 0.4 ? 3 : 2, 1), 36);
+      if (rng() > 0.4) addFree(portal(180, 246, 2, 1), 36);
+
+      const bOff = 56 + Math.round(rng() * 34);
+      const bY = 136 + Math.round(rng() * 42);
+      addFree(bomb(180 - bOff, bY, 96), 34);
+      addFree(bomb(180 + bOff, bY, 96), 34);
+      if (rng() > 0.45) addFree(bomb(180, 98, 94), 34);
+
+      for (let k = 0; k < 7; k++) {
+        const ox = 36 + Math.round(rng() * 98);
+        const cy = 78 + Math.round(rng() * 155);
+        const hp = pickHp();
+        if (isSpotFree(entities, 180 - ox, cy, 34) && isSpotFree(entities, 180 + ox, cy, 34)) {
+          entities.push(crystal(180 - ox, cy, hp, 15.5));
+          entities.push(crystal(180 + ox, cy, hp, 15.5));
+        }
+      }
+      addFree(crystal(180, 178, pickHp(), 16.5), 34);
+    } else if (biome === 2) {
+      // Bioma 3: Galáxia Orbital Aleatória
+      title = `Órbita Caótica #${mapNum}`;
+      subtitle = 'Vórtices aleatórios curvam a trajetória do seu tiro!';
+      const vOff = 58 + Math.round(rng() * 28);
+      const vY = 248 + Math.round(rng() * 38);
+      entities.push(vortex(180 - vOff, vY, 1, 96, 800));
+      entities.push(vortex(180 + vOff, vY, -1, 96, 800));
+      if (tier.allowHazards) addFree(hazard(180, 376, 13.5), 34);
+      addFree(portal(112, 356, 3, 1), 36);
+      addFree(portal(248, 356, 3, 1), 36);
+      addFree(bomb(180, 136, 98), 34);
+      addFree(bomb(96, 168, 92), 34);
+      addFree(bomb(264, 168, 92), 34);
+
+      const nRing = 6 + Math.floor(rng() * 4);
+      for (let i = 0; i < nRing; i++) {
+        const a = -Math.PI * 0.92 + (i / (nRing - 1)) * (Math.PI * 0.84);
+        const rx = 74 + (i % 2) * 26;
+        const ry = 54 + (i % 2) * 16;
+        addFree(crystal(Math.round(180 + Math.cos(a) * rx), Math.round(148 + Math.sin(a) * ry), pickHp(), 15), 32);
+      }
+      for (let k = 0; k < 4; k++) {
+        addFree(crystal(68 + Math.round(rng() * 224), 92 + Math.round(rng() * 130), pickHp(), 15), 34);
+      }
+    } else if (biome === 3) {
+      // Bioma 4: Dominó Assimétrico Aleatório
+      title = `Dominó Aleatório #${mapNum}`;
+      subtitle = 'Encontre o primeiro gatilho da reação em cadeia!';
+      const flip = rng() > 0.5 ? 1 : -1;
+      const fx = (x) => (flip === 1 ? x : 360 - x);
+      const sY = 312 + Math.round(rng() * 24);
+      entities.push(bumper(fx(120), sY, fx(236), sY - 22, 8, tier.allowMoving ? 36 : 0, 1.4));
+      if (tier.allowHazards) addFree(hazard(180, 384, 13.5), 34);
+      addFree(portal(fx(76 + Math.round(rng() * 20)), 352, 3, 1), 36);
+      addFree(portal(fx(272), 246, 2, 1), 36);
+
+      const chainPts = [[92, 238], [156, 192], [220, 146], [272, 108]];
+      for (const [bx, by] of chainPts) {
+        addFree(bomb(fx(bx), by + Math.round((rng() - 0.5) * 14), 96), 34);
+      }
+      for (let k = 0; k < 12; k++) {
+        const px = 56 + Math.round(rng() * 248);
+        const py = 74 + Math.round(rng() * 195);
+        addFree(crystal(px, py, pickHp(), 15.5), 34);
+      }
+    } else {
+      // Bioma 5: Funil Pinball Procedural
+      title = `Pinball Prisma #${mapNum}`;
+      subtitle = 'Use os rebatedores angulados e a sobrecarga +2!';
+      const wallY = 228 + Math.round(rng() * 28);
+      entities.push(bumper(36, wallY, 102, wallY - 42, 8));
+      entities.push(bumper(324, wallY, 258, wallY - 42, 8));
+      if (tier.allowHazards) addFree(hazard(180, 384, 13.5), 34);
+      addFree(portal(120, 356, 3, 1), 36);
+      addFree(portal(240, 356, 3, 1), 36);
+      addFree(boost(180, 290, 2), 34);
+      addFree(bomb(128, 146, 94), 34);
+      addFree(bomb(232, 146, 94), 34);
+      if (rng() > 0.5) addFree(lightning(180, 114, 'h', 14.5), 34);
+
+      for (let k = 0; k < 12; k++) {
+        const gx = 68 + Math.round(rng() * 224);
+        const gy = 76 + Math.round(rng() * 145);
+        addFree(crystal(gx, gy, pickHp(), 15.5), 34);
+      }
+    }
+
+    const seedCode = (seed & 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
+    return verifyAndTuneLevel({
+      stage: mapNum,
+      difficulty: mapNum,
+      tierInfo: tier,
+      seedCode,
+      title,
+      subtitle,
+      baseBounces: tier.baseBounces,
+      previewLength: tier.previewLength,
+      previewBounces: tier.previewBounces,
+      entities
+    }, rng);
+  }
+
   UTS.Levels = {
     getCampaignStage(stageNum) {
       if (stageNum <= 10) return buildHandcraftedStage(stageNum);
       return buildProceduralStage(stageNum);
+    },
+
+    getProceduralEndlessStage(mapNum, runSeed) {
+      return buildEndlessProceduralStage(mapNum, runSeed);
     },
 
     getDemolitionStage(waveNum) {

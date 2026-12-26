@@ -15,6 +15,8 @@
       bestCombo: 0,
       bestMegaWave: 1,
       bestMegaScore: 0,
+      bestProcMap: 1,
+      bestProcScore: 0,
       bossesDefeated: 0,
       orbSkin: 'classic',
       themeId: 'neon',
@@ -67,9 +69,11 @@
     homeRankTitle: document.getElementById('home-rank-title'),
     homeBestStats: document.getElementById('home-best-stats'),
     demolitionBestLabel: document.getElementById('demolition-best-label'),
+    proceduralBestLabel: document.getElementById('procedural-best-label'),
     dailyEditionLabel: document.getElementById('daily-edition-label'),
     btnPlayCampaign: document.getElementById('btn-play-campaign'),
     btnPlayDemolition: document.getElementById('btn-play-demolition'),
+    btnPlayProcedural: document.getElementById('btn-play-procedural'),
     btnPlayDaily: document.getElementById('btn-play-daily'),
     btnPlaySandbox: document.getElementById('btn-play-sandbox'),
     btnOpenThemes: document.getElementById('btn-open-themes'),
@@ -108,6 +112,7 @@
     score: 0,
     maxComboSession: 0,
     reviveUsedThisStage: false,
+    procRunSeed: 1,
     hintsLeft: 2,
     showHint: false,
 
@@ -171,6 +176,12 @@
         : 'Rajada de micro-bolinhas • Até 60 em enxame!';
     }
 
+    if (el.proceduralBestLabel) {
+      el.proceduralBestLabel.textContent = (save.bestProcScore || 0) > 0
+        ? `Recorde: ${save.bestProcScore} pts (Mapa #${save.bestProcMap || 1}) • Seed nova sempre!`
+        : 'Mapas inéditos por seed • 6 biomas + Chefes';
+    }
+
     const dailyInfo = UTS.getDailyInfo();
     const doneToday = save.dailyCompletedKey === dailyInfo.key;
     el.dailyEditionLabel.textContent = doneToday
@@ -182,6 +193,11 @@
     if (!session.sim || !session.level) return;
     if (session.mode === 'campaign') {
       el.modePill.textContent = `CAMPANHA • ARENA ${session.stageNum}`;
+      el.livesLbl.textContent = 'VIDAS';
+      el.lives.textContent = '♥'.repeat(Math.max(0, session.lives)) + '♡'.repeat(Math.max(0, UTS.MAX_LIVES - session.lives));
+    } else if (session.mode === 'procedural') {
+      const sc = session.level.seedCode ? ` #${session.level.seedCode}` : '';
+      el.modePill.textContent = `🎲 PROCEDURAL • MAPA ${session.stageNum}${sc}`;
       el.livesLbl.textContent = 'VIDAS';
       el.lives.textContent = '♥'.repeat(Math.max(0, session.lives)) + '♡'.repeat(Math.max(0, UTS.MAX_LIVES - session.lives));
     } else if (session.mode === 'demolition') {
@@ -283,6 +299,22 @@
     el.modalHome.classList.add('hidden');
     el.modalResult.classList.add('hidden');
     loadDemolitionWaveAsync(1);
+  }
+
+  function startProcedural() {
+    session.mode = 'procedural';
+    session.stageNum = 1;
+    session.lives = UTS.MAX_LIVES;
+    session.score = 0;
+    session.maxComboSession = 0;
+    session.hintsLeft = 2;
+    session.showHint = false;
+    session.reviveUsedThisStage = false;
+    session.procRunSeed = ((Date.now() ^ Math.floor(Math.random() * 0xFFFFFF)) >>> 0) || 1337;
+    el.sandboxToolbar.classList.add('hidden');
+    el.modalHome.classList.add('hidden');
+    el.modalResult.classList.add('hidden');
+    loadLevelIntoSession(UTS.Levels.getProceduralEndlessStage(1, session.procRunSeed));
   }
 
   function startDaily() {
@@ -509,23 +541,36 @@
     el.btnResHint.classList.add('hidden');
     if (el.btnResRetryPerfect) el.btnResRetryPerfect.classList.add('hidden');
 
-    if (session.mode === 'campaign') {
+    if (session.mode === 'campaign' || session.mode === 'procedural') {
+      const isProc = session.mode === 'procedural';
       if (cleared) {
         session.score += roundPoints;
         if (session.score > save.bestScore) save.bestScore = session.score;
-        if (session.stageNum + 1 > save.bestStage) save.bestStage = session.stageNum + 1;
+        if (isProc) {
+          save.bestProcScore = Math.max(save.bestProcScore || 0, session.score);
+          save.bestProcMap = Math.max(save.bestProcMap || 1, session.stageNum + 1);
+        } else if (session.stageNum + 1 > save.bestStage) {
+          save.bestStage = session.stageNum + 1;
+        }
         persistSave(save);
 
-        el.resKicker.textContent = `ARENA ${session.stageNum} CONCLUÍDA!`;
+        el.resKicker.textContent = isProc
+          ? `🎲 MAPA #${session.stageNum} (${session.level.seedCode || ''}) LIMPO!`
+          : `ARENA ${session.stageNum} CONCLUÍDA!`;
         el.resTitle.textContent = '100%';
         el.resDesc.textContent = `Limpeza total em 1 tiro! Combo máximo ×${sim.combo}.`;
-        el.btnResNext.textContent = `IR PARA ARENA ${session.stageNum + 1} →`;
+        el.btnResNext.textContent = isProc
+          ? `GERAR MAPA #${session.stageNum + 1} →`
+          : `IR PARA ARENA ${session.stageNum + 1} →`;
         el.btnResNext.onclick = () => {
           session.stageNum += 1;
           session.showHint = false;
           session.reviveUsedThisStage = false;
           el.modalResult.classList.add('hidden');
-          loadLevelIntoSession(UTS.Levels.getCampaignStage(session.stageNum));
+          const nextLv = isProc
+            ? UTS.Levels.getProceduralEndlessStage(session.stageNum, session.procRunSeed)
+            : UTS.Levels.getCampaignStage(session.stageNum);
+          loadLevelIntoSession(nextLv);
         };
       } else {
         session.lives -= 1;
@@ -554,13 +599,14 @@
           };
         } else {
           if (session.score > save.bestScore) save.bestScore = session.score;
+          if (isProc) save.bestProcScore = Math.max(save.bestProcScore || 0, session.score);
           persistSave(save);
 
           el.resKicker.textContent = 'FIM DAS VIDAS';
           el.resTitle.textContent = `${pct}%`;
-          el.resDesc.textContent = `Pontuação final: ${session.score} pts na Arena ${session.stageNum}.${nearNote}`;
-          el.btnResNext.textContent = 'RECOMEÇAR CAMPANHA';
-          el.btnResNext.onclick = () => startCampaign();
+          el.resDesc.textContent = `Pontuação final: ${session.score} pts no ${isProc ? 'Mapa Procedural' : 'Arena'} ${session.stageNum}.${nearNote}`;
+          el.btnResNext.textContent = isProc ? 'NOVA SEED PROCEDURAL 🎲' : 'RECOMEÇAR CAMPANHA';
+          el.btnResNext.onclick = () => (isProc ? startProcedural() : startCampaign());
 
           if (!session.reviveUsedThisStage) {
             el.btnResRevive.classList.remove('hidden');
@@ -580,12 +626,14 @@
 
       const rank = UTS.getRank(Math.max(save.bestScore, session.score));
       session.lastStoryPayload = {
-        modeLabel: `CAMPANHA • ARENA ${session.stageNum}`,
+        modeLabel: isProc
+          ? `🎲 PROCEDURAL • MAPA #${session.stageNum} (${session.level.seedCode || ''})`
+          : `CAMPANHA • ARENA ${session.stageNum}`,
         headlineValue: `${pct}%`,
         headlineSub: cleared ? 'LIMPEZA EM 1 TIRO!' : sim.remainingCrystals === 1 ? 'SOBROU SÓ 1 CRISTAL!' : 'REAÇÃO EM CADEIA',
         score: session.score,
         maxCombo: Math.max(session.maxComboSession, sim.combo),
-        stageLabel: `Arena ${session.stageNum}`,
+        stageLabel: isProc ? `Mapa #${session.stageNum}` : `Arena ${session.stageNum}`,
         rankTitle: rank.title
       };
     } else if (session.mode === 'demolition') {
@@ -1034,6 +1082,7 @@
 
   el.btnPlayCampaign.onclick = () => startCampaign();
   el.btnPlayDemolition.onclick = () => startDemolition();
+  if (el.btnPlayProcedural) el.btnPlayProcedural.onclick = () => startProcedural();
   el.btnPlayDaily.onclick = () => startDaily();
   el.btnPlaySandbox.onclick = () => startSandbox(false);
 
