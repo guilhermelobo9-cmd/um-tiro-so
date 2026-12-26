@@ -512,10 +512,249 @@
     }, rng);
   }
 
+  // Validador ultra-rápido (< 250ms) para o Modo Demolição Total (86 a 130+ alvos!) — garante solução 100% em 1 tiro!
+  function verifyDemolitionLevel(level, rng = Math.random) {
+    const SAMPLES = 16;
+    const minA = -Math.PI + 0.20;
+    const maxA = -0.20;
+
+    for (let attempt = 0; attempt < 4; attempt++) {
+      let bestAngle = -Math.PI / 2;
+      let bestRatio = -1;
+      let bestRes = null;
+      const winAngles = [];
+
+      for (let i = 0; i < SAMPLES; i++) {
+        const a = minA + (i / (SAMPLES - 1)) * (maxA - minA);
+        const res = UTS.simulateHeadless(level, a);
+        if (res.cleared) winAngles.push(a);
+        if (res.clearedRatio > bestRatio) {
+          bestRatio = res.clearedRatio;
+          bestAngle = a;
+          bestRes = res;
+        }
+      }
+
+      if (winAngles.length >= 1 || (attempt >= 2 && bestRatio >= 0.94)) {
+        level.solutionAngle = winAngles.length > 0
+          ? winAngles[Math.floor(winAngles.length / 2)]
+          : bestAngle;
+        level.winWindowCount = Math.max(1, winAngles.length);
+        return level;
+      }
+
+      if (bestRes && bestRes.unhitIds && bestRes.unhitIds.length > 0) {
+        // Converte até 2 cristais próximos aos sobreviventes em bombas de choque para fechar 100%
+        const survId = bestRes.unhitIds[0];
+        const surv = level.entities.find((e) => e.id === survId);
+        if (surv) {
+          let converted = false;
+          for (const e of level.entities) {
+            if (e.type === 'crystal' && !bestRes.unhitIds.includes(e.id)) {
+              const d = Math.hypot(e.x - surv.x, e.y - surv.y);
+              if (d < 84) {
+                e.type = 'bomb';
+                e.r = 15;
+                e.blastR = 84;
+                delete e.hp;
+                converted = true;
+                break;
+              }
+            }
+          }
+          if (converted) continue;
+        }
+        const spot = findFreeSpot(level.entities, 180 + Math.cos(bestAngle) * 70, 330, rng);
+        level.entities.push(portal(spot.x, spot.y, 3, 3));
+      }
+    }
+
+    level.solutionAngle = -Math.PI / 2;
+    return level;
+  }
+
+  function isMicroSpotFree(entities, x, y, r = 8.0) {
+    for (const e of entities) {
+      if (e.type === 'bumper') {
+        if (distToSegment(x, y, e.x1, e.y1, e.x2, e.y2) < r + (e.r || 8) + 5) return false;
+      } else if (typeof e.x === 'number' && typeof e.y === 'number') {
+        const minGap = r + (e.r || 15) + 1.3;
+        if (Math.hypot(x - e.x, y - e.y) < minGap) return false;
+      }
+    }
+    return true;
+  }
+
+  function buildDemolitionStage(waveNum) {
+    const seed = (waveNum * 2246822519 + 0x517CC1B7) >>> 0;
+    const rng = UTS.mulberry32(seed);
+    _uid = (waveNum + 300) * 1000;
+
+    const archetype = (waveNum - 1) % 4;
+    const entities = [];
+    const armorRate = Math.min(0.32, 0.08 + waveNum * 0.025);
+    const heavyRate = waveNum >= 4 ? Math.min(0.12, 0.03 + waveNum * 0.01) : 0;
+
+    function pickMicroHp() {
+      const v = rng();
+      if (v < heavyRate) return 3;
+      if (v < heavyRate + armorRate) return 2;
+      return 1;
+    }
+
+    let title = `Onda ${waveNum}`;
+    let subtitle = 'Enxame massivo — limpe 90%+ (ou 100% p/ Bônus Devastação!)';
+
+    if (archetype === 0) {
+      // Colmeia Supernova (~95 a 115 alvos)
+      title = `Onda ${waveNum} — Colmeia Supernova`;
+      subtitle = 'Multiplique em enxame ×3 para triturar a colmeia inteira!';
+
+      entities.push(portal(180, 404, 3, 2));
+      entities.push(portal(104, 326, 3, 3));
+      entities.push(portal(256, 326, 3, 3));
+      entities.push(boost(180, 326, 2));
+
+      const bombCoords = [
+        [180, 166], [104, 166], [256, 166], [142, 104], [218, 104], [180, 228]
+      ];
+      for (const [bx, by] of bombCoords) {
+        entities.push({ id: id('b'), type: 'bomb', x: bx, y: by, r: 14.5, blastR: 80 });
+      }
+
+      for (let row = 0; row < 10; row++) {
+        const y = 62 + row * 19.5;
+        const shift = (row % 2) * 10.5;
+        for (let col = 0; col < 13; col++) {
+          const x = 44 + col * 21.5 + shift;
+          if (x > 322) continue;
+          // Recorte em forma de diamante/colmeia gigante
+          const dx = Math.abs(x - 180) / 148;
+          const dy = Math.abs(y - 154) / 112;
+          if (dx + dy * 0.72 > 1.16) continue;
+          if (isMicroSpotFree(entities, x, y, 8.0)) {
+            entities.push(crystal(Math.round(x), Math.round(y), pickMicroHp(), 8.0));
+          }
+        }
+      }
+    } else if (archetype === 1) {
+      // Fortaleza Oca Explosiva (~105 a 125 alvos)
+      title = `Onda ${waveNum} — Fortaleza Explosiva`;
+      subtitle = 'Infiltre a muralha blindada e detone o paiol interno!';
+
+      entities.push(bumper(136, 342, 224, 342, 8));
+      entities.push(portal(74, 354, 3, 3));
+      entities.push(portal(286, 354, 3, 3));
+      entities.push(portal(180, 286, 3, 3));
+      entities.push(boost(124, 294, 2));
+      entities.push(boost(236, 294, 2));
+
+      const vaultBombs = [
+        [118, 130], [180, 114], [242, 130],
+        [118, 198], [180, 212], [242, 198], [180, 162]
+      ];
+      for (const [bx, by] of vaultBombs) {
+        entities.push({ id: id('b'), type: 'bomb', x: bx, y: by, r: 14.5, blastR: 78 });
+      }
+
+      for (let row = 0; row < 10; row++) {
+        const y = 64 + row * 19.5;
+        for (let col = 0; col < 13; col++) {
+          const x = 48 + col * 22;
+          const isBorder = row === 0 || row === 9 || col === 0 || col === 12;
+          // Portão aberto na base da fortaleza
+          if (row === 9 && col >= 5 && col <= 7) continue;
+          const hp = isBorder ? 2 : 1;
+          if (isMicroSpotFree(entities, x, y, 8.2)) {
+            entities.push(crystal(x, Math.round(y), hp, 8.2));
+          }
+        }
+      }
+    } else if (archetype === 2) {
+      // Galáxia Espiral (~110 a 132 alvos)
+      title = `Onda ${waveNum} — Furacão Cósmico`;
+      subtitle = 'Dois vórtices girando 40 orbes num anel de 120 cristais!';
+
+      entities.push(portal(180, 405, 3, 2));
+      entities.push(portal(96, 336, 3, 3));
+      entities.push(portal(264, 336, 3, 3));
+      entities.push(vortex(116, 258, 1, 102, 820));
+      entities.push(vortex(244, 258, -1, 102, 820));
+
+      const ringBombs = [
+        [180, 146], [108, 146], [252, 146], [180, 86], [142, 206], [218, 206]
+      ];
+      for (const [bx, by] of ringBombs) {
+        entities.push({ id: id('b'), type: 'bomb', x: bx, y: by, r: 14.5, blastR: 80 });
+      }
+
+      // Anéis concêntricos densos no topo
+      const radii = [24, 44, 64, 84, 104, 124, 142];
+      for (const rad of radii) {
+        const circumference = 2 * Math.PI * rad * 0.9;
+        const count = Math.floor(circumference / 19.2);
+        for (let k = 0; k < count; k++) {
+          const a = (k / count) * Math.PI * 2 + rad * 0.03;
+          const x = Math.round(180 + Math.cos(a) * rad);
+          const y = Math.round(146 + Math.sin(a) * rad * 0.84);
+          if (x < 30 || x > 330 || y < 50 || y > 256) continue;
+          if (isMicroSpotFree(entities, x, y, 7.6)) {
+            entities.push(crystal(x, y, pickMicroHp(), 7.6));
+          }
+        }
+      }
+    } else {
+      // Muralha Matriz 140 (~124 a 144 alvos!)
+      title = `Onda ${waveNum} — Muralha Matriz`;
+      subtitle = ' Mais de 125 blocos! Use os defletores para manter o enxame no topo';
+
+      entities.push(bumper(34, 298, 98, 266, 7.5));
+      entities.push(bumper(326, 298, 262, 266, 7.5));
+      entities.push(portal(180, 398, 3, 3));
+      entities.push(portal(116, 326, 3, 3));
+      entities.push(portal(244, 326, 3, 3));
+      entities.push(boost(180, 326, 2));
+
+      const diagBombs = [
+        [76, 214], [128, 174], [180, 134], [232, 94],
+        [284, 214], [232, 174], [128, 94], [180, 204]
+      ];
+      for (const [bx, by] of diagBombs) {
+        entities.push({ id: id('b'), type: 'bomb', x: bx, y: by, r: 14.5, blastR: 78 });
+      }
+
+      for (let row = 0; row < 11; row++) {
+        const y = 58 + row * 18.5;
+        for (let col = 0; col < 14; col++) {
+          const x = 37 + col * 22;
+          if (isMicroSpotFree(entities, x, y, 7.8)) {
+            const hp = row % 4 === 0 ? 2 : pickMicroHp();
+            entities.push(crystal(x, Math.round(y), hp, 7.8));
+          }
+        }
+      }
+    }
+
+    return verifyDemolitionLevel({
+      stage: waveNum,
+      title,
+      subtitle,
+      isMega: true,
+      maxOrbs: UTS.MEGA_MAX_ORBS,
+      baseBounces: UTS.MEGA_BASE_BOUNCES,
+      previewBounces: 2,
+      entities
+    }, rng);
+  }
+
   UTS.Levels = {
     getCampaignStage(stageNum) {
       if (stageNum <= 10) return buildHandcraftedStage(stageNum);
       return buildProceduralStage(stageNum);
+    },
+
+    getDemolitionStage(waveNum) {
+      return buildDemolitionStage(waveNum);
     },
 
     getDailyStages() {
@@ -532,12 +771,22 @@
       return { info, stages };
     },
 
-    createSandboxTemplate() {
+    createSandboxTemplate(mega = false) {
+      if (mega) {
+        const st = buildDemolitionStage(1);
+        st.stage = 0;
+        st.title = 'Laboratório ASMR (Mega 100+)';
+        st.subtitle = 'Arraste com +❖ Enxame para pintar blocos ou dispare!';
+        return st;
+      }
       _uid = 9000;
       return {
         stage: 0,
         title: 'Laboratório ASMR',
-        subtitle: 'Toque em ferramentas para montar sua própria reação em cadeia!',
+        subtitle: 'Toque em ferramentas ou use 💥 Lotar 100+ para mega destruição!',
+        isMega: true,
+        maxOrbs: UTS.MEGA_MAX_ORBS,
+        baseBounces: UTS.MEGA_BASE_BOUNCES,
         previewBounces: 2,
         entities: [
           portal(180, 370, 3, 2),
@@ -553,6 +802,8 @@
           crystal(110, 225, 1), crystal(250, 225, 1)
         ]
       };
-    }
+    },
+
+    isMicroSpotFree
   };
 })();

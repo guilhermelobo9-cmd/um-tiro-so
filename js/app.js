@@ -13,6 +13,8 @@
       bestScore: 0,
       bestStage: 1,
       bestCombo: 0,
+      bestMegaWave: 1,
+      bestMegaScore: 0,
       themeId: 'neon',
       colorblind: false,
       muted: false,
@@ -53,6 +55,7 @@
     btnFire: document.getElementById('btn-fire'),
     btnHint: document.getElementById('btn-hint'),
     sandboxToolbar: document.getElementById('sandbox-toolbar'),
+    btnSandboxMega: document.getElementById('btn-sandbox-mega'),
     btnSandboxReset: document.getElementById('btn-sandbox-reset'),
     btnSandboxClear: document.getElementById('btn-sandbox-clear'),
 
@@ -60,8 +63,10 @@
     homeRankBadge: document.getElementById('home-rank-badge'),
     homeRankTitle: document.getElementById('home-rank-title'),
     homeBestStats: document.getElementById('home-best-stats'),
+    demolitionBestLabel: document.getElementById('demolition-best-label'),
     dailyEditionLabel: document.getElementById('daily-edition-label'),
     btnPlayCampaign: document.getElementById('btn-play-campaign'),
+    btnPlayDemolition: document.getElementById('btn-play-demolition'),
     btnPlayDaily: document.getElementById('btn-play-daily'),
     btnPlaySandbox: document.getElementById('btn-play-sandbox'),
     btnOpenThemes: document.getElementById('btn-open-themes'),
@@ -76,6 +81,7 @@
     resPoints: document.getElementById('res-points'),
     dailyStrip: document.getElementById('daily-progress-strip'),
     btnResNext: document.getElementById('btn-res-next'),
+    btnResRetryPerfect: document.getElementById('btn-res-retry-perfect'),
     btnResRevive: document.getElementById('btn-res-revive'),
     btnResHint: document.getElementById('btn-res-hint'),
     btnResStory: document.getElementById('btn-res-story'),
@@ -112,6 +118,7 @@
     sim: null,
     aimAngle: -Math.PI / 2,
     isPointerAiming: false,
+    isSandboxPainting: false,
     aimCancelling: false,
     turbo: false,
     hitStopTimer: 0,
@@ -148,10 +155,16 @@
   }
 
   function refreshHomeStats() {
-    const rank = UTS.getRank(save.bestScore);
+    const rank = UTS.getRank(Math.max(save.bestScore, save.bestMegaScore || 0));
     el.homeRankBadge.textContent = rank.badge;
     el.homeRankTitle.textContent = rank.title;
-    el.homeBestStats.textContent = `Recorde: ${save.bestScore} pts • Melhor Arena: ${save.bestStage} • Combo Máx: ×${save.bestCombo}`;
+    el.homeBestStats.textContent = `Recorde: ${Math.max(save.bestScore, save.bestMegaScore || 0)} pts • Combo Máx: ×${save.bestCombo}`;
+
+    if (el.demolitionBestLabel) {
+      el.demolitionBestLabel.textContent = (save.bestMegaScore || 0) > 0
+        ? `Recorde: ${save.bestMegaScore} pts (Onda ${save.bestMegaWave || 1}) • Até 44 orbes!`
+        : 'Enxame de 44 orbes • 100 a 145+ blocos por onda';
+    }
 
     const dailyInfo = UTS.getDailyInfo();
     const doneToday = save.dailyCompletedKey === dailyInfo.key;
@@ -164,6 +177,10 @@
     if (!session.sim || !session.level) return;
     if (session.mode === 'campaign') {
       el.modePill.textContent = `CAMPANHA • ARENA ${session.stageNum}`;
+      el.livesLbl.textContent = 'VIDAS';
+      el.lives.textContent = '♥'.repeat(Math.max(0, session.lives)) + '♡'.repeat(Math.max(0, UTS.MAX_LIVES - session.lives));
+    } else if (session.mode === 'demolition') {
+      el.modePill.textContent = `💥 DEMOLIÇÃO TOTAL • ONDA ${session.stageNum}`;
       el.livesLbl.textContent = 'VIDAS';
       el.lives.textContent = '♥'.repeat(Math.max(0, session.lives)) + '♡'.repeat(Math.max(0, UTS.MAX_LIVES - session.lives));
     } else if (session.mode === 'daily') {
@@ -213,6 +230,20 @@
     loadLevelIntoSession(UTS.Levels.getCampaignStage(1));
   }
 
+  function startDemolition() {
+    session.mode = 'demolition';
+    session.stageNum = 1;
+    session.lives = UTS.MAX_LIVES;
+    session.score = 0;
+    session.maxComboSession = 0;
+    session.showHint = false;
+    session.reviveUsedThisStage = false;
+    el.sandboxToolbar.classList.add('hidden');
+    el.modalHome.classList.add('hidden');
+    el.modalResult.classList.add('hidden');
+    loadLevelIntoSession(UTS.Levels.getDemolitionStage(1));
+  }
+
   function startDaily() {
     session.mode = 'daily';
     session.dailyPack = UTS.Levels.getDailyStages();
@@ -227,14 +258,14 @@
     loadLevelIntoSession(session.dailyPack.stages[0]);
   }
 
-  function startSandbox() {
+  function startSandbox(megaPreset = false) {
     session.mode = 'sandbox';
     session.score = 0;
     session.maxComboSession = 0;
     session.showHint = false;
     session.sandboxTool = 'shoot';
     updateSandboxToolButtons();
-    const tpl = UTS.Levels.createSandboxTemplate();
+    const tpl = UTS.Levels.createSandboxTemplate(megaPreset);
     session.sandboxBlueprint = tpl.entities.map((e) => Object.assign({}, e));
     el.sandboxToolbar.classList.remove('hidden');
     el.modalHome.classList.add('hidden');
@@ -295,9 +326,15 @@
       const ev = session.sim.events.shift();
       if (ev.kind === 'crystal_break') {
         const col = ev.tier >= 3 ? pal.crystal3 : ev.tier === 2 ? pal.crystal2 : pal.crystal1;
-        renderer.spawnBurst(ev.x, ev.y, col, 11, 155, pal.photophobia);
+        const isMega = session.level && session.level.isMega;
+        renderer.spawnBurst(ev.x, ev.y, col, isMega ? 7 : 11, 155, pal.photophobia);
         UTS.audio.playCrystalHit(ev.combo - 1, true);
-        if (ev.combo >= 4 && ev.combo % 3 === 0) {
+        if (isMega) {
+          if (ev.combo === 15 || ev.combo === 35 || ev.combo === 60 || ev.combo === 90 || ev.combo === 120) {
+            const tag = ev.combo >= 90 ? `×${ev.combo} APOCALIPSE!` : ev.combo >= 60 ? `×${ev.combo} INSANO!` : `×${ev.combo} CAOS!`;
+            renderer.spawnFloatText(ev.x, ev.y - 12, tag, pal.accent, true);
+          }
+        } else if (ev.combo >= 4 && ev.combo % 3 === 0) {
           renderer.spawnFloatText(ev.x, ev.y - 12, `×${ev.combo}!`, pal.accent, ev.combo >= 12);
         }
       } else if (ev.kind === 'crystal_hit') {
@@ -382,6 +419,7 @@
     el.dailyStrip.classList.add('hidden');
     el.btnResRevive.classList.add('hidden');
     el.btnResHint.classList.add('hidden');
+    if (el.btnResRetryPerfect) el.btnResRetryPerfect.classList.add('hidden');
 
     if (session.mode === 'campaign') {
       if (cleared) {
@@ -460,6 +498,98 @@
         score: session.score,
         maxCombo: Math.max(session.maxComboSession, sim.combo),
         stageLabel: `Arena ${session.stageNum}`,
+        rankTitle: rank.title
+      };
+    } else if (session.mode === 'demolition') {
+      const passedWave = cleared || pct >= UTS.MEGA_PASS_PCT;
+      const megaPoints = hitCount * 14 + sim.combo * 12 + (cleared ? 500 : passedWave ? 180 : 0);
+
+      if (passedWave) {
+        UTS.audio.playVictory();
+        session.score += megaPoints;
+        save.bestMegaScore = Math.max(save.bestMegaScore || 0, session.score);
+        save.bestMegaWave = Math.max(save.bestMegaWave || 1, session.stageNum + 1);
+        if (session.score > save.bestScore) save.bestScore = session.score;
+        persistSave(save);
+
+        el.resPoints.textContent = `+${megaPoints}`;
+        el.resKicker.textContent = cleared
+          ? `💥 DEVASTAÇÃO TOTAL! (+500 BÔNUS)`
+          : `ONDA ${session.stageNum} DEVASTADA! (${hitCount}/${total})`;
+        el.resTitle.textContent = `${pct}%`;
+        el.resDesc.textContent = cleared
+          ? `Todos os ${total} blocos pulverizados em 1 único disparo!`
+          : `Você destruiu ${hitCount} de ${total} blocos (meta: ${UTS.MEGA_PASS_PCT}%+).`;
+        el.btnResNext.textContent = `PRÓXIMA ONDA (${session.stageNum + 1}) →`;
+        el.btnResNext.onclick = () => {
+          session.stageNum += 1;
+          session.showHint = false;
+          session.reviveUsedThisStage = false;
+          el.modalResult.classList.add('hidden');
+          loadLevelIntoSession(UTS.Levels.getDemolitionStage(session.stageNum));
+        };
+
+        if (!cleared && el.btnResRetryPerfect) {
+          el.btnResRetryPerfect.classList.remove('hidden');
+          el.btnResRetryPerfect.onclick = () => {
+            el.modalResult.classList.add('hidden');
+            loadLevelIntoSession(session.level);
+          };
+        }
+      } else {
+        session.lives -= 1;
+        updateHUD();
+        el.resPoints.textContent = '+0';
+
+        if (session.lives > 0) {
+          el.resKicker.textContent = `${hitCount}/${total} DESTRUÍDOS (META: ${UTS.MEGA_PASS_PCT}%)`;
+          el.resTitle.textContent = `${pct}%`;
+          el.resDesc.textContent = `Faltou destruir mais ${Math.ceil(total * (UTS.MEGA_PASS_PCT / 100)) - hitCount} blocos para avançar.`;
+          el.btnResNext.textContent = 'TENTAR DE NOVO ↺';
+          el.btnResNext.onclick = () => {
+            el.modalResult.classList.add('hidden');
+            loadLevelIntoSession(session.level);
+          };
+          el.btnResHint.classList.remove('hidden');
+          el.btnResHint.onclick = async () => {
+            await runRewardedPlacement('Dica de Ângulo');
+            session.showHint = true;
+            el.modalResult.classList.add('hidden');
+            loadLevelIntoSession(session.level);
+          };
+        } else {
+          save.bestMegaScore = Math.max(save.bestMegaScore || 0, session.score);
+          persistSave(save);
+          el.resKicker.textContent = 'FIM DAS VIDAS NA DEMOLIÇÃO';
+          el.resTitle.textContent = `${pct}%`;
+          el.resDesc.textContent = `Pontuação total: ${session.score} pts até a Onda ${session.stageNum}.`;
+          el.btnResNext.textContent = 'RECOMEÇAR DEMOLIÇÃO';
+          el.btnResNext.onclick = () => startDemolition();
+
+          if (!session.reviveUsedThisStage) {
+            el.btnResRevive.classList.remove('hidden');
+            el.btnResRevive.onclick = async () => {
+              const ok = await runRewardedPlacement('+1 Vida Extra');
+              if (ok) {
+                session.reviveUsedThisStage = true;
+                session.lives = 1;
+                session.showHint = true;
+                el.modalResult.classList.add('hidden');
+                loadLevelIntoSession(session.level);
+              }
+            };
+          }
+        }
+      }
+
+      const rank = UTS.getRank(Math.max(save.bestScore, session.score));
+      session.lastStoryPayload = {
+        modeLabel: `💥 DEMOLIÇÃO TOTAL • ONDA ${session.stageNum}`,
+        headlineValue: `${hitCount}/${total}`,
+        headlineSub: cleared ? '100% DEVASTAÇÃO EM 1 TIRO!' : `${pct}% PULVERIZADO!`,
+        score: session.score,
+        maxCombo: Math.max(session.maxComboSession, sim.combo),
+        stageLabel: `Onda ${session.stageNum}`,
         rankTitle: rank.title
       };
     } else if (session.mode === 'daily') {
@@ -592,18 +722,50 @@
     session.aimAngle = Math.max(-Math.PI + 0.15, Math.min(-0.15, rawA));
   }
 
-  function placeSandboxEntity(pt) {
+  function placeSandboxEntity(pt, isDragPaint = false) {
     if (!session.sim || session.sim.shotFired) return;
-    const x = Math.round(Math.max(28, Math.min(UTS.ARENA_W - 28, pt.x)));
-    const y = Math.round(Math.max(36, Math.min(UTS.LAUNCHER_Y - 58, pt.y)));
+    const x = Math.round(Math.max(24, Math.min(UTS.ARENA_W - 24, pt.x)));
+    const y = Math.round(Math.max(32, Math.min(UTS.LAUNCHER_Y - 58, pt.y)));
+
+    if (session.sandboxTool === 'swarm') {
+      // Pinta um cluster de micro-cristais sem sobrepor peças existentes!
+      const offsets = isDragPaint
+        ? [[0, 0], [-18, 0], [18, 0], [0, -18], [0, 18]]
+        : [
+            [-19, -19], [0, -19], [19, -19],
+            [-19, 0],   [0, 0],   [19, 0],
+            [-19, 19],  [0, 19],  [19, 19]
+          ];
+      let added = 0;
+      for (const [ox, oy] of offsets) {
+        const px = Math.max(24, Math.min(UTS.ARENA_W - 24, x + ox));
+        const py = Math.max(32, Math.min(UTS.LAUNCHER_Y - 62, y + oy));
+        if (UTS.Levels.isMicroSpotFree(session.sim.entities, px, py, 8.0)) {
+          const ent = { id: `sb_${session.sandboxUid++}`, type: 'crystal', x: px, y: py, r: 8.0, hp: 1, maxHp: 1, alive: true };
+          session.sim.entities.push(ent);
+          session.sandboxBlueprint.push(Object.assign({}, ent));
+          session.sim.totalCrystals++;
+          session.sim.remainingCrystals++;
+          added++;
+        }
+      }
+      if (added > 0) {
+        UTS.audio.playCrystalHit(Math.min(16, Math.floor(session.sim.totalCrystals / 8)), false);
+        updateHUD();
+      }
+      return;
+    }
+
+    if (isDragPaint) return;
+
     const id = `sb_${session.sandboxUid++}`;
     let ent = null;
     if (session.sandboxTool === 'crystal') {
-      ent = { id, type: 'crystal', x, y, r: 16, hp: 1, maxHp: 1, alive: true };
+      ent = { id, type: 'crystal', x, y, r: 15, hp: 1, maxHp: 1, alive: true };
     } else if (session.sandboxTool === 'bomb') {
-      ent = { id, type: 'bomb', x, y, r: 16.5, blastR: 82, alive: true };
+      ent = { id, type: 'bomb', x, y, r: 15.5, blastR: 82, alive: true };
     } else if (session.sandboxTool === 'portal') {
-      ent = { id, type: 'portal', x, y, r: 21, mult: 3, charges: 2, maxCharges: 2 };
+      ent = { id, type: 'portal', x, y, r: 21, mult: 3, charges: 3, maxCharges: 3 };
     } else if (session.sandboxTool === 'vortex') {
       ent = { id, type: 'vortex', x, y, r: 18, pullR: 96, strength: 780, spin: 1 };
     }
@@ -625,7 +787,11 @@
     const pt = renderer.clientToArena(e.clientX, e.clientY);
 
     if (session.mode === 'sandbox' && session.sandboxTool !== 'shoot') {
-      placeSandboxEntity(pt);
+      placeSandboxEntity(pt, false);
+      if (session.sandboxTool === 'swarm') {
+        session.isSandboxPainting = true;
+        el.canvas.setPointerCapture(e.pointerId);
+      }
       return;
     }
 
@@ -635,12 +801,23 @@
   });
 
   el.canvas.addEventListener('pointermove', (e) => {
-    if (!session.isPointerAiming || !session.sim || session.sim.shotFired) return;
+    if (!session.sim || session.sim.shotFired) return;
+    if (session.isSandboxPainting && session.mode === 'sandbox' && session.sandboxTool === 'swarm') {
+      const pt = renderer.clientToArena(e.clientX, e.clientY);
+      placeSandboxEntity(pt, true);
+      return;
+    }
+    if (!session.isPointerAiming) return;
     const pt = renderer.clientToArena(e.clientX, e.clientY);
     updateAimFromArenaPoint(pt);
   });
 
   el.canvas.addEventListener('pointerup', (e) => {
+    if (session.isSandboxPainting) {
+      session.isSandboxPainting = false;
+      try { el.canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+      return;
+    }
     if (!session.isPointerAiming) return;
     session.isPointerAiming = false;
     try { el.canvas.releasePointerCapture(e.pointerId); } catch (_) {}
@@ -724,8 +901,16 @@
   };
 
   el.btnPlayCampaign.onclick = () => startCampaign();
+  el.btnPlayDemolition.onclick = () => startDemolition();
   el.btnPlayDaily.onclick = () => startDaily();
-  el.btnPlaySandbox.onclick = () => startSandbox();
+  el.btnPlaySandbox.onclick = () => startSandbox(false);
+
+  if (el.btnSandboxMega) {
+    el.btnSandboxMega.onclick = () => {
+      startSandbox(true);
+      showToast('Mega Colmeia carregada no Laboratório!');
+    };
+  }
 
   el.btnOpenThemes.onclick = () => {
     renderThemeModal();

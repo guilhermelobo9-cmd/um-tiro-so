@@ -72,10 +72,12 @@
     <!-- Barra de Ferramentas do Modo Laboratório ASMR (visível apenas no Sandbox) -->
     <div id="sandbox-toolbar" class="sandbox-toolbar hidden" role="toolbar" aria-label="Ferramentas do Laboratório ASMR">
       <button data-tool="shoot" class="tool-chip active" type="button">🎯 Atirar</button>
+      <button data-tool="swarm" class="tool-chip" type="button">+❖ Pintar Enxame</button>
       <button data-tool="crystal" class="tool-chip" type="button">+◆ Cristal</button>
       <button data-tool="bomb" class="tool-chip" type="button">+✺ Bomba</button>
       <button data-tool="portal" class="tool-chip" type="button">+×3 Portal</button>
       <button data-tool="vortex" class="tool-chip" type="button">+◎ Vórtice</button>
+      <button id="btn-sandbox-mega" class="tool-chip mega-chip" type="button">💥 Lotar 100+</button>
       <button id="btn-sandbox-reset" class="tool-chip" type="button">↺ Restaurar</button>
       <button id="btn-sandbox-clear" class="tool-chip" type="button">🗑 Vazio</button>
     </div>
@@ -108,7 +110,12 @@
         <div class="menu-stack">
           <button id="btn-play-campaign" class="primary-cta" type="button">
             <span>▶ JOGAR CAMPANHA</span>
-            <small id="campaign-continue-label">1 tiro por arena • 3 vidas</small>
+            <small id="campaign-continue-label">1 tiro por arena • Precisão tática</small>
+          </button>
+
+          <button id="btn-play-demolition" class="mega-cta" type="button">
+            <span>💥 DEMOLIÇÃO TOTAL (100+ ALVOS)</span>
+            <small id="demolition-best-label">Enxame de 44 orbes • Mega destruição ASMR</small>
           </button>
 
           <button id="btn-play-daily" class="secondary-cta" type="button">
@@ -118,7 +125,7 @@
 
           <button id="btn-play-sandbox" class="secondary-cta" type="button">
             <span>🧪 LABORATÓRIO ASMR</span>
-            <small>Monte suas próprias cascatas sem perder vidas</small>
+            <small>Pinte centenas de blocos e monte cascatas</small>
           </button>
         </div>
 
@@ -155,6 +162,7 @@
 
         <div class="menu-stack">
           <button id="btn-res-next" class="primary-cta" type="button">PRÓXIMA ARENA →</button>
+          <button id="btn-res-retry-perfect" class="ghost-btn hidden" type="button">↺ Tentar 100% Perfeito nesta Onda</button>
           <button id="btn-res-revive" class="secondary-cta hidden" type="button">
             <span>🎬 GANHAR +1 VIDA EXTRA</span>
             <small>Continue na mesma arena sem perder a série</small>

@@ -37,6 +37,9 @@
       this.headless = headless;
       this.W = W;
       this.H = H;
+      this.maxOrbsLimit = level.maxOrbs || UTS.MAX_ORBS;
+      this.baseBounces = level.baseBounces || UTS.BASE_BOUNCES;
+      this.isMega = !!level.isMega;
       this.entities = cloneEntities(level.entities);
       this.orbs = [];
       this.pendingBombs = [];
@@ -65,18 +68,19 @@
       this.remainingCrystals = this.totalCrystals;
     }
 
-    fire(angleRad, startX = UTS.LAUNCHER_X, startY = UTS.LAUNCHER_Y, baseBounces = UTS.BASE_BOUNCES) {
+    fire(angleRad, startX = UTS.LAUNCHER_X, startY = UTS.LAUNCHER_Y, baseBounces = null) {
       if (this.shotFired) return;
       const a = clamp(angleRad, -Math.PI + 0.14, -0.14);
       this.shotFired = true;
-      this.spawnOrb(startX, startY, Math.cos(a) * ORB_SPEED, Math.sin(a) * ORB_SPEED, baseBounces);
+      const b = baseBounces !== null ? baseBounces : this.baseBounces;
+      this.spawnOrb(startX, startY, Math.cos(a) * ORB_SPEED, Math.sin(a) * ORB_SPEED, b);
       if (!this.headless) {
         this.events.push({ kind: 'launch', x: startX, y: startY, angle: a });
       }
     }
 
     spawnOrb(x, y, vx, vy, bouncesLeft, inheritedCooldowns = null) {
-      if (this.orbs.length >= UTS.MAX_ORBS) return null;
+      if (this.orbs.length >= this.maxOrbsLimit) return null;
       const orb = {
         id: this.nextOrbId++,
         x,
@@ -302,9 +306,11 @@
                 if (e.hp <= 0) {
                   e.alive = false;
                   this.remainingCrystals--;
-                  // Recompensa de momentum: a cada 5 cristais quebrados, recupera +1 fôlego de parede (máx 6)
-                  if (this.combo % 5 === 0) {
-                    orb.bouncesLeft = Math.min(6, orb.bouncesLeft + 1);
+                  // Recompensa de momentum: recupera fôlego durante grandes combos
+                  const refundEvery = this.isMega ? 9 : 5;
+                  const maxBounceCap = this.isMega ? 8 : 6;
+                  if (this.combo % refundEvery === 0) {
+                    orb.bouncesLeft = Math.min(maxBounceCap, orb.bouncesLeft + 1);
                   }
                   if (!this.headless) {
                     this.events.push({
@@ -344,7 +350,8 @@
               e.charges -= 1;
               orb.cooldowns[e.id] = 0.24;
               const cdCopy = Object.assign({}, orb.cooldowns);
-              const freshBounces = Math.min(6, Math.max(orb.bouncesLeft, 3) + 1);
+              const maxPortalCap = this.isMega ? 8 : 6;
+              const freshBounces = Math.min(maxPortalCap, Math.max(orb.bouncesLeft, this.baseBounces - 1) + 1);
               orb.bouncesLeft = freshBounces;
 
               if (e.mult === 3) {

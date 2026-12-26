@@ -241,6 +241,11 @@ html, body {
   color: var(--accent);
 }
 
+.tool-chip.mega-chip {
+  border-color: var(--accent2);
+  color: var(--accent2);
+}
+
 .hud-bottom {
   display: grid;
   grid-template-columns: auto 1fr auto auto;
@@ -298,14 +303,16 @@ html, body {
 .modal-card {
   width: 100%;
   max-width: 400px;
+  max-height: 94dvh;
+  overflow-y: auto;
   background: var(--arena-bg);
   border: 1.5px solid var(--arena-border);
   border-radius: 22px;
-  padding: 22px 20px;
+  padding: 18px 18px;
   box-shadow: 0 22px 55px rgba(0, 0, 0, 0.45);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 11px;
 }
 
 .brand-badge {
@@ -367,13 +374,13 @@ html, body {
 .menu-stack {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
-.primary-cta, .secondary-cta {
+.primary-cta, .secondary-cta, .mega-cta {
   width: 100%;
   border-radius: 14px;
-  padding: 13px 16px;
+  padding: 11px 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -381,6 +388,20 @@ html, body {
   cursor: pointer;
   font-family: inherit;
   transition: transform 0.1s ease;
+}
+
+.mega-cta {
+  background: linear-gradient(135deg, rgba(255, 61, 139, 0.18), rgba(0, 229, 255, 0.14));
+  color: var(--ink);
+  border: 1.8px solid var(--accent2);
+  font-size: 14.5px;
+  font-weight: 900;
+}
+
+.mega-cta small {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent);
 }
 
 .primary-cta {
@@ -411,7 +432,7 @@ html, body {
   color: var(--muted);
 }
 
-.primary-cta:active, .secondary-cta:active {
+.primary-cta:active, .secondary-cta:active, .mega-cta:active {
   transform: scale(0.98);
 }
 

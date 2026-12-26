@@ -80,7 +80,12 @@
     }
 
     spawnBurst(x, y, color, count = 12, speed = 150, photophobia = false) {
-      const n = photophobia ? Math.ceil(count * 0.55) : count;
+      const MAX_PARTICLES = 260;
+      const room = MAX_PARTICLES - this.particles.length;
+      if (room <= 0) return;
+      let n = photophobia ? Math.ceil(count * 0.55) : count;
+      if (this.particles.length > 140) n = Math.min(n, 4);
+      n = Math.min(n, room);
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
         const sp = speed * (0.45 + Math.random() * 0.75);
@@ -115,6 +120,9 @@
     }
 
     spawnFloatText(x, y, text, color, big = false) {
+      if (this.floatTexts.length >= 14) {
+        this.floatTexts.shift();
+      }
       this.floatTexts.push({
         x: Math.max(44, Math.min(UTS.ARENA_W - 44, x)),
         y,
@@ -485,9 +493,10 @@
           ctx.fill();
 
           // Faceta interna luminosa
+          const isMicro = e.r <= 10.5;
           ctx.strokeStyle = pal.arenaBg;
-          ctx.globalAlpha = 0.45;
-          ctx.lineWidth = 1.6;
+          ctx.globalAlpha = isMicro ? 0.35 : 0.45;
+          ctx.lineWidth = isMicro ? 1.1 : 1.6;
           if (hp === 1) {
             ctx.beginPath();
             ctx.arc(e.x, e.y, e.r * 0.52, 0, Math.PI * 2);
@@ -498,10 +507,10 @@
           }
 
           // Número de impactos restantes para HP >= 2 (ou todos se Modo Daltônico)
-          if (hp >= 2 || colorblind) {
+          if (hp >= 2 || (colorblind && !isMicro)) {
             ctx.globalAlpha = 1;
             ctx.fillStyle = pal.dark ? '#0B0E1A' : '#FFFFFF';
-            ctx.font = '800 11px system-ui, -apple-system, sans-serif';
+            ctx.font = `800 ${isMicro ? '8.5px' : '11px'} system-ui, -apple-system, sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(String(hp), e.x, e.y + 0.5);
