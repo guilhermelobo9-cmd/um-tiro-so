@@ -948,15 +948,28 @@
       const y = UTS.LAUNCHER_Y;
       const isMini = orbRadius < 5.5;
       const kick = this.recoil * 5.5;
+      const glowOn = !pal.photophobia;
+      const pulse = 0.72 + 0.28 * Math.sin(this.clock * 5.2);
       ctx.save();
 
-      // Trilho base sutil
-      ctx.strokeStyle = pal.arenaBorder;
-      ctx.lineWidth = 2;
+      // Trilho base neon com gradiente luminoso
+      const railGrad = ctx.createLinearGradient(58, y + 18, 302, y + 18);
+      railGrad.addColorStop(0, 'rgba(0, 229, 255, 0)');
+      railGrad.addColorStop(0.5, ready ? pal.accent : pal.arenaBorder);
+      railGrad.addColorStop(1, 'rgba(0, 229, 255, 0)');
+      ctx.strokeStyle = railGrad;
+      ctx.globalAlpha = ready ? (glowOn ? 0.75 : 0.45) : 0.35;
+      ctx.lineWidth = 2.2;
+      if (glowOn && ready) {
+        ctx.shadowColor = pal.accent;
+        ctx.shadowBlur = 8;
+      }
       ctx.beginPath();
-      ctx.moveTo(64, y + 18);
-      ctx.lineTo(296, y + 18);
+      ctx.moveTo(58, y + 18);
+      ctx.lineTo(302, y + 18);
       ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
 
       // Marca sutil do ângulo da tentativa anterior (para correção cirúrgica!)
       if (ready && typeof lastAimAngle === 'number') {
@@ -972,29 +985,70 @@
         ctx.restore();
       }
 
-      // Torre direcional (com recuo suave ao disparar!)
+      // Torre direcional neon (com recuo suave ao disparar!)
       ctx.translate(x, y);
       ctx.rotate(angle + Math.PI / 2);
 
-      ctx.fillStyle = pal.bumperEdge;
-      const bw = isMini ? 11 : 16;
+      const bw = isMini ? 12 : 16.5;
+      const bh = 27;
+      if (glowOn) {
+        ctx.shadowColor = ready ? pal.accent : pal.accent2;
+        ctx.shadowBlur = ready ? 13 * pulse : 7;
+      }
+      ctx.fillStyle = pal.arenaBg;
+      ctx.strokeStyle = ready ? pal.accent : pal.muted;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.roundRect(-bw / 2, -24 + kick, bw, 24, 4);
+      ctx.roundRect(-bw / 2, -bh + kick, bw, bh, 4.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Conduto central luminoso + ponta de disparo neon
+      ctx.shadowBlur = glowOn ? 8 : 0;
+      ctx.fillStyle = ready ? pal.accent : pal.muted;
+      ctx.globalAlpha = ready ? 0.92 : 0.4;
+      ctx.beginPath();
+      ctx.roundRect(-2.1, -bh + 4 + kick, 4.2, bh - 9, 2);
+      ctx.fill();
+
+      // Anel de energia na boca do canhão
+      ctx.fillStyle = ready ? pal.accent2 : pal.muted;
+      ctx.globalAlpha = ready ? 0.95 : 0.35;
+      ctx.beginPath();
+      ctx.roundRect(-bw / 2 - 1, -bh - 1 + kick, bw + 2, 3.6, 2);
       ctx.fill();
 
       ctx.restore();
 
-      // Base circular + núcleo carregado
+      // Base circular neon + halo externo + núcleo carregado
       ctx.save();
+      const baseR = isMini ? 14 : 15.5;
+      if (glowOn && ready) {
+        ctx.strokeStyle = pal.accent;
+        ctx.globalAlpha = 0.28 * pulse;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, baseR + 4.5 + (1 - pulse) * 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.shadowColor = pal.accent;
+        ctx.shadowBlur = 14 * pulse;
+      }
+
       ctx.fillStyle = pal.arenaBg;
       ctx.strokeStyle = ready ? pal.accent : pal.muted;
       ctx.lineWidth = 2.8;
       ctx.beginPath();
-      ctx.arc(x, y, isMini ? 13.5 : 15, 0, Math.PI * 2);
+      ctx.arc(x, y, baseR, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.shadowBlur = 0;
 
       if (ready) {
+        if (glowOn) {
+          ctx.shadowColor = pal.orbGlow || pal.accent;
+          ctx.shadowBlur = 10;
+        }
         ctx.fillStyle = pal.orb;
         if (isMini && salvoCount > 1) {
           const miniPts = [[-3.4, -2.5], [3.4, -2.5], [-3.4, 3.2], [3.4, 3.2]];
@@ -1008,15 +1062,17 @@
           ctx.arc(x, y, Math.max(3.8, orbRadius * 0.86), 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.shadowBlur = 0;
 
         // Leitura do ângulo exato ao lado do canhão (0.0° = reto, -esquerda, +direita)
         const relDeg = ((angle + Math.PI / 2) * 180) / Math.PI;
         const sign = relDeg > 0.05 ? '+' : '';
-        ctx.fillStyle = pal.muted;
+        ctx.fillStyle = pal.accent;
+        ctx.globalAlpha = 0.85;
         ctx.font = '800 10.5px ui-monospace, SFMono-Regular, monospace';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`${sign}${relDeg.toFixed(1)}°`, x + 22, y + 2);
+        ctx.fillText(`${sign}${relDeg.toFixed(1)}°`, x + 23, y + 2);
       }
       ctx.restore();
     }
