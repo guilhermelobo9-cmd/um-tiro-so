@@ -256,9 +256,9 @@
         level.entities.push(portal(spot.x, spot.y, 2, 1));
       } else if (winAngles.length > 0 && winAngles.length < bounds.minWins) {
         // Já vence em poucos ângulos, mas queremos janela mais generosa nas fases iniciais:
-        level.baseBounces = Math.min(5, (level.baseBounces || UTS.BASE_BOUNCES) + 1);
+        level.baseBounces = Math.min(diff <= 2 ? 6 : 5, (level.baseBounces || UTS.BASE_BOUNCES) + 1);
         for (const b of level.entities) {
-          if (b.type === 'bomb') b.blastR = Math.min(88, b.blastR + 6);
+          if (b.type === 'bomb') b.blastR = Math.min(92, b.blastR + 7);
         }
       }
     }
@@ -319,26 +319,26 @@
         title = 'A Primeira Faísca';
         subtitle = 'Mire pelo portal ×3 para detonar o núcleo central!';
         entities = [
-          portal(180, 340, 3, 1),
-          bomb(180, 182, 98),
+          portal(180, 340, 3, 2),
+          bomb(180, 182, 110),
           crystal(114, 152, 1), crystal(146, 124, 1), crystal(180, 114, 1),
           crystal(214, 124, 1), crystal(246, 152, 1),
           crystal(126, 212, 1), crystal(234, 212, 1),
-          crystal(90, 240, 1), crystal(270, 240, 1)
+          crystal(96, 232, 1), crystal(264, 232, 1)
         ];
         break;
 
       case 2:
         title = 'Efeito Dominó';
-        subtitle = 'Faça tabela pela lateral para acionar as bombas em cadeia!';
+        subtitle = 'Mire pelos portais ou laterais para acionar as bombas em cadeia!';
         entities = [
-          bumper(138, 318, 222, 318, 8),
-          portal(82, 344, 2, 1),
-          portal(278, 344, 2, 1),
-          bomb(94, 236, 98),
-          bomb(152, 194, 98),
-          bomb(210, 152, 98),
-          bomb(266, 114, 98),
+          bumper(152, 318, 208, 318, 8),
+          portal(82, 344, 2, 2),
+          portal(278, 344, 2, 2),
+          bomb(94, 236, 106),
+          bomb(152, 194, 106),
+          bomb(210, 152, 106),
+          bomb(266, 114, 106),
           crystal(62, 214, 1), crystal(104, 274, 1), crystal(132, 232, 1),
           crystal(152, 150, 1), crystal(186, 198, 1), crystal(212, 114, 1),
           crystal(248, 88, 1), crystal(298, 114, 1), crystal(288, 156, 1),
@@ -370,12 +370,14 @@
         title = 'Curva Gravitacional';
         subtitle = 'Deixe os vórtices curvarem seu disparo por trás do escudo!';
         entities = [
-          bumper(122, 266, 238, 266, 9),
+          bumper(140, 266, 220, 266, 9),
           vortex(88, 258, 1, 104, 830),
           vortex(272, 258, -1, 104, 830),
-          portal(180, 196, 3, 1),
-          bomb(180, 128, 98),
-          crystal(116, 126, 1), crystal(148, 96, 1), crystal(180, 86, 2),
+          portal(112, 342, 2, 1),
+          portal(248, 342, 2, 1),
+          portal(180, 196, 3, 2),
+          bomb(180, 128, 106),
+          crystal(116, 126, 1), crystal(148, 96, 1), crystal(180, 86, 1),
           crystal(212, 96, 1), crystal(244, 126, 1),
           crystal(136, 160, 1), crystal(224, 160, 1)
         ];
@@ -920,11 +922,13 @@
         }
       }
     } else if (archetype === 2) {
-      // Galáxia Vórtice (Onda 3 introduz o 1º anulador ✕ central na Demolição!)
+      // Galáxia Vórtice (Onda 3 = sem ✕; Ondas 7+ = com ✕!)
       title = `Onda ${waveNum} — Furacão Cósmico`;
-      subtitle = 'Cuidado com o anulador central ✕ — curve pelos vórtices!';
+      subtitle = waveNum >= 4
+        ? 'Cuidado com o anulador central ✕ — curve pelos vórtices!'
+        : 'Curve a rajada pelos vórtices para varrer a galáxia!';
 
-      entities.push(hazard(180, 372, 13.5));
+      if (waveNum >= 4) entities.push(hazard(180, 372, 13.5));
       if (waveNum >= 7) entities.push(hazard(180, 268, 13.5));
       entities.push(portal(106, 356, 3, 4));
       entities.push(portal(254, 356, 3, 4));
@@ -1232,8 +1236,8 @@
     getDailyStages() {
       const info = UTS.getDailyInfo();
       const stages = [];
-      // Mini-rampa diária: Arena 1 acessível -> Arena 5 desafio mestre!
-      const dailyDiffs = [2, 4, 6, 8, 11];
+      // Mini-rampa diária: Arena 1 bem acessível -> Arena 5 desafio tático!
+      const dailyDiffs = [1, 2, 4, 6, 9];
       for (let i = 1; i <= UTS.DAILY_ROUNDS; i++) {
         const roundSeed = (info.seed ^ (i * 0x9E3779B9)) >>> 0;
         const st = buildProceduralStage(i, roundSeed, `Desafio #${info.edition} • Arena`, dailyDiffs[i - 1]);

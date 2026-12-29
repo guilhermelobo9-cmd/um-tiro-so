@@ -240,38 +240,40 @@
   UTS.getDifficultyTier = function (levelNum, isMega = false) {
     const n = Math.max(1, levelNum || 1);
     if (!isMega) {
-      if (n <= 2) {
+      if (n <= 3) {
+        const b = n <= 2 ? 6 : 5;
         return {
           tier: 1, id: 'warmup', label: 'AQUECIMENTO', stars: '★☆☆☆', color: '#39FF88',
-          scoreMult: 1.0, baseBounces: 5, previewLength: 320, previewBounces: 2,
-          minPct: n === 1 ? 30 : 24, maxPct: n === 1 ? 44 : 35,
-          allowHazards: false, allowMoving: false, blockStraight: n >= 2,
-          rulesText: '5 tabelas • Mira longa'
+          scoreMult: 1.0, baseBounces: b, previewLength: n === 1 ? 390 : 340, previewBounces: 2,
+          minPct: n === 1 ? 48 : n === 2 ? 38 : 30,
+          maxPct: n === 1 ? 68 : n === 2 ? 54 : 44,
+          allowHazards: false, allowMoving: false, blockStraight: n >= 3,
+          rulesText: `${b} tabelas • Mira longa`
         };
       }
-      if (n <= 5) {
+      if (n <= 6) {
         return {
           tier: 2, id: 'tactical', label: 'TÁTICO', stars: '★★☆☆', color: '#00E5FF',
-          scoreMult: 1.25, baseBounces: 4, previewLength: 245, previewBounces: 1,
-          minPct: 16, maxPct: 26,
+          scoreMult: 1.25, baseBounces: 5, previewLength: 270, previewBounces: 2,
+          minPct: 24, maxPct: 36,
           allowHazards: false, allowMoving: false, blockStraight: true,
-          rulesText: '4 tabelas • Blindagem & Raios'
+          rulesText: '5 tabelas • Blindagem & Raios'
         };
       }
-      if (n <= 9) {
+      if (n <= 10) {
         return {
           tier: 3, id: 'danger', label: 'PERIGO', stars: '★★★☆', color: '#FFB800',
-          scoreMult: 1.5, baseBounces: n <= 7 ? 4 : 3, previewLength: 190, previewBounces: 1,
-          minPct: 10, maxPct: 18,
+          scoreMult: 1.5, baseBounces: n <= 8 ? 4 : 3, previewLength: 195, previewBounces: 1,
+          minPct: 12, maxPct: 22,
           allowHazards: true, allowMoving: n >= 7, blockStraight: true,
           rulesText: n >= 7 ? 'Minas ✕ • Escudo Móvel' : 'Minas ✕ • Mira média'
         };
       }
-      if (n <= 14) {
+      if (n <= 15) {
         return {
           tier: 4, id: 'veteran', label: 'VETERANO', stars: '★★★★', color: '#FF3D8B',
           scoreMult: 2.0, baseBounces: 3, previewLength: 145, previewBounces: 0,
-          minPct: 6, maxPct: 12,
+          minPct: 7, maxPct: 13,
           allowHazards: true, allowMoving: true, blockStraight: true,
           rulesText: '3 tabelas • Mira curta • ✕'
         };
@@ -287,31 +289,31 @@
 
     // Patamares progressivos do Modo Demolição Total (Ondas 1 -> ∞)
     if (n <= 2) {
-      const passPct = n === 1 ? 85 : 88;
+      const passPct = n === 1 ? 75 : 80;
       return {
         tier: 1, id: 'warmup', label: 'AQUECIMENTO', stars: '★☆☆☆', color: '#39FF88',
-        scoreMult: 1.0, baseBounces: 4, previewLength: 265, previewBounces: 2,
-        passPct, minPct: n === 1 ? 36 : 26, maxPct: n === 1 ? 54 : 42,
-        allowHazards: false, allowMoving: false, blockStraight: n >= 2,
+        scoreMult: 1.0, baseBounces: 5, previewLength: 320, previewBounces: 2,
+        passPct, minPct: n === 1 ? 52 : 42, maxPct: n === 1 ? 75 : 62,
+        allowHazards: false, allowMoving: false, blockStraight: false,
         rulesText: `Meta ${passPct}% • 5 micro-bolinhas`
       };
     }
     if (n <= 4) {
-      const passPct = n === 3 ? 91 : 93;
+      const passPct = n === 3 ? 85 : 88;
       return {
         tier: 2, id: 'tactical', label: 'TÁTICO', stars: '★★☆☆', color: '#00E5FF',
-        scoreMult: 1.3, baseBounces: 4, previewLength: 215, previewBounces: 1,
-        passPct, minPct: 18, maxPct: 29,
-        allowHazards: true, allowMoving: false, blockStraight: true,
-        rulesText: `Meta ${passPct}% • Minas ✕`
+        scoreMult: 1.3, baseBounces: 5, previewLength: 250, previewBounces: 1,
+        passPct, minPct: 28, maxPct: 44,
+        allowHazards: n >= 4, allowMoving: false, blockStraight: true,
+        rulesText: n >= 4 ? `Meta ${passPct}% • Minas ✕` : `Meta ${passPct}% • 5 tabelas`
       };
     }
     if (n <= 6) {
-      const passPct = n === 5 ? 95 : 97;
+      const passPct = n === 5 ? 92 : 95;
       return {
         tier: 3, id: 'danger', label: 'PERIGO', stars: '★★★☆', color: '#FFB800',
-        scoreMult: 1.6, baseBounces: 4, previewLength: 180, previewBounces: 1,
-        passPct, minPct: 11, maxPct: 20,
+        scoreMult: 1.6, baseBounces: 4, previewLength: 185, previewBounces: 1,
+        passPct, minPct: 14, maxPct: 24,
         allowHazards: true, allowMoving: true, blockStraight: true,
         rulesText: `Meta ${passPct}% • Escudo Móvel`
       };
@@ -320,9 +322,9 @@
       return {
         tier: 4, id: 'veteran', label: 'VETERANO', stars: '★★★★', color: '#FF3D8B',
         scoreMult: 2.0, baseBounces: 4, previewLength: 150, previewBounces: 0,
-        passPct: 99, minPct: 7, maxPct: 14,
+        passPct: 98, minPct: 8, maxPct: 15,
         allowHazards: true, allowMoving: true, blockStraight: true,
-        rulesText: 'Meta 99% • Mira curta • ✕'
+        rulesText: 'Meta 98% • Mira curta • ✕'
       };
     }
     return {
