@@ -320,8 +320,8 @@
         if (!orb.alive) continue;
         orb.age += dt;
 
-        // Segurança anti-loop infinito em órbitas fechadas
-        if (orb.age > 11.5) {
+        // Segurança anti-loop infinito em órbitas fechadas de vórtice
+        if (orb.age > 15.0) {
           orb.alive = false;
           continue;
         }
@@ -363,7 +363,9 @@
         orb.x += orb.vx * dt;
         orb.y += orb.vy * dt;
 
-        // 3. Colisão com paredes da arena
+        // 3. Colisão com paredes da arena:
+        // Laterais e teto SEMPRE ricocheteiam (nunca eliminam a bolinha).
+        // A bolinha só some quando encosta na parte de baixo!
         let hitWall = false;
         let wallX = orb.x;
         let wallY = orb.y;
@@ -383,25 +385,26 @@
           orb.vy = Math.abs(orb.vy);
           hitWall = true;
           wallY = 0;
-        } else if (orb.y + orb.r > H) {
-          orb.y = H - orb.r;
-          orb.vy = -Math.abs(orb.vy);
-          hitWall = true;
-          wallY = H;
+        } else if (orb.y + orb.r >= H && orb.vy > 0) {
+          // Encostou na borda inferior -> bolinha some!
+          orb.alive = false;
+          if (!this.headless) {
+            this.events.push({ kind: 'orb_fade', x: orb.x, y: H - 2 });
+          }
+          continue;
         }
 
         if (hitWall) {
-          orb.bouncesLeft -= 1;
+          // Evita travamento horizontal infinito entre paredes esquerda/direita
+          if (Math.abs(orb.vy) < 42) {
+            orb.vy += 28;
+            const sp = Math.hypot(orb.vx, orb.vy) || ORB_SPEED;
+            orb.vx = (orb.vx / sp) * ORB_SPEED;
+            orb.vy = (orb.vy / sp) * ORB_SPEED;
+          }
           this.wallBouncesTotal++;
           if (!this.headless) {
-            this.events.push({ kind: 'wall', x: wallX, y: wallY, bouncesLeft: orb.bouncesLeft });
-          }
-          if (orb.bouncesLeft < 0) {
-            orb.alive = false;
-            if (!this.headless) {
-              this.events.push({ kind: 'orb_fade', x: orb.x, y: orb.y });
-            }
-            continue;
+            this.events.push({ kind: 'wall', x: wallX, y: wallY });
           }
         }
 
@@ -570,11 +573,10 @@
             const dy = orb.y - e.y;
             if (dx * dx + dy * dy <= (orb.r + e.r) ** 2) {
               e.alive = false;
-              for (const o of this.orbs) {
-                if (o.alive) o.bouncesLeft = Math.min(11, o.bouncesLeft + (e.bonus || 2));
-              }
+              const cloneVec = rotateVec(orb.vx, orb.vy, 0.24);
+              spawnedThisTick.push({ x: orb.x, y: orb.y, vx: cloneVec.vx, vy: cloneVec.vy, b: orb.bouncesLeft, cd: Object.assign({}, orb.cooldowns) });
               if (!this.headless) {
-                this.events.push({ kind: 'boost', x: e.x, y: e.y, bonus: e.bonus || 2 });
+                this.events.push({ kind: 'boost', x: e.x, y: e.y, bonus: 1 });
               }
             }
           } else if (e.type === 'bumper') {

@@ -443,6 +443,15 @@
         ctx.restore();
       }
 
+      // Faixa sutil na borda inferior indicando a única saída das bolinhas
+      ctx.save();
+      const bGrad = ctx.createLinearGradient(0, UTS.ARENA_H - 14, 0, UTS.ARENA_H);
+      bGrad.addColorStop(0, 'rgba(255, 61, 139, 0)');
+      bGrad.addColorStop(1, pal.photophobia ? 'rgba(168, 66, 59, 0.22)' : 'rgba(255, 61, 139, 0.26)');
+      ctx.fillStyle = bGrad;
+      ctx.fillRect(0, UTS.ARENA_H - 14, UTS.ARENA_W, 14);
+      ctx.restore();
+
       ctx.restore(); // Fim do clip da arena
 
       // Borda da arena (pulsa com aura de Febre de Combo quando ativo, exceto em Fotofobia)
@@ -676,7 +685,7 @@
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillStyle = pal.ink;
-          ctx.fillText(`+${e.bonus || 2}`, e.x, e.y + 0.5);
+          ctx.fillText('+1', e.x, e.y + 0.5);
           ctx.restore();
         } else if (e.type === 'hazard') {
           const col = pal.hazard || '#FF1744';
@@ -1130,13 +1139,6 @@
           ctx.fill();
         }
 
-        if (orb.bouncesLeft === 0) {
-          ctx.strokeStyle = pal.bomb;
-          ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          ctx.arc(orb.x, orb.y, orb.r + 2.5, 0, Math.PI * 2);
-          ctx.stroke();
-        }
         ctx.restore();
       }
     }

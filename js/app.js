@@ -644,7 +644,7 @@
         }
       } else if (ev.kind === 'boost') {
         renderer.spawnShockwave(ev.x, ev.y, 36, pal.boost, true);
-        renderer.spawnFloatText(ev.x, ev.y - 12, `+${ev.bonus} RICOCHETE`, pal.boost, false);
+        renderer.spawnFloatText(ev.x, ev.y - 12, '+1 ORBE!', pal.boost, false);
         UTS.audio.playBoost();
       } else if (ev.kind === 'hazard_zap') {
         const hCol = pal.hazard || '#FF1744';

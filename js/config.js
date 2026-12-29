@@ -248,7 +248,7 @@
           minPct: n === 1 ? 48 : n === 2 ? 38 : 30,
           maxPct: n === 1 ? 68 : n === 2 ? 54 : 44,
           allowHazards: false, allowMoving: false, blockStraight: n >= 3,
-          rulesText: `${b} tabelas • Mira longa`
+          rulesText: 'Mira longa • Laterais ricocheteiam'
         };
       }
       if (n <= 6) {
@@ -257,7 +257,7 @@
           scoreMult: 1.25, baseBounces: 5, previewLength: 270, previewBounces: 2,
           minPct: 24, maxPct: 36,
           allowHazards: false, allowMoving: false, blockStraight: true,
-          rulesText: '5 tabelas • Blindagem & Raios'
+          rulesText: 'Blindagem & Raios • Mira média'
         };
       }
       if (n <= 10) {
@@ -275,7 +275,7 @@
           scoreMult: 2.0, baseBounces: 3, previewLength: 145, previewBounces: 0,
           minPct: 7, maxPct: 13,
           allowHazards: true, allowMoving: true, blockStraight: true,
-          rulesText: '3 tabelas • Mira curta • ✕'
+          rulesText: 'Mira curta • Minas ✕'
         };
       }
       return {
@@ -283,7 +283,7 @@
         scoreMult: 2.5, baseBounces: 3, previewLength: 120, previewBounces: 0,
         minPct: 5, maxPct: 9,
         allowHazards: true, allowMoving: true, blockStraight: true,
-        rulesText: 'Mira sniper • 3 tabelas • ×2.5 pts'
+        rulesText: 'Mira sniper • Minas ✕ • ×2.5 pts'
       };
     }
 
@@ -305,7 +305,7 @@
         scoreMult: 1.3, baseBounces: 5, previewLength: 250, previewBounces: 1,
         passPct, minPct: 28, maxPct: 44,
         allowHazards: n >= 4, allowMoving: false, blockStraight: true,
-        rulesText: n >= 4 ? `Meta ${passPct}% • Minas ✕` : `Meta ${passPct}% • 5 tabelas`
+        rulesText: n >= 4 ? `Meta ${passPct}% • Minas ✕` : `Meta ${passPct}% • 5 micro-bolinhas`
       };
     }
     if (n <= 6) {
