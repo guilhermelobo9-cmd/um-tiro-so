@@ -955,23 +955,23 @@
       const colB = pal.accent2;
       ctx.save();
 
-      // Trilho base neon colorido (ciano -> magenta)
-      const railGrad = ctx.createLinearGradient(54, y + 19, 306, y + 19);
+      // Trilho base neon equilibrado (ciano -> roxo -> magenta)
+      const railGrad = ctx.createLinearGradient(64, y + 19, 296, y + 19);
       railGrad.addColorStop(0, 'rgba(0, 229, 255, 0)');
       railGrad.addColorStop(0.28, colA);
       railGrad.addColorStop(0.5, colMid);
       railGrad.addColorStop(0.72, colB);
       railGrad.addColorStop(1, 'rgba(255, 61, 139, 0)');
       ctx.strokeStyle = railGrad;
-      ctx.globalAlpha = ready ? (glowOn ? 0.92 : 0.55) : 0.4;
-      ctx.lineWidth = 2.6;
+      ctx.globalAlpha = ready ? (glowOn ? 0.72 : 0.45) : 0.32;
+      ctx.lineWidth = 2.1;
       if (glowOn && ready) {
         ctx.shadowColor = colA;
-        ctx.shadowBlur = 10;
+        ctx.shadowBlur = 5;
       }
       ctx.beginPath();
-      ctx.moveTo(54, y + 19);
-      ctx.lineTo(306, y + 19);
+      ctx.moveTo(64, y + 19);
+      ctx.lineTo(296, y + 19);
       ctx.stroke();
       ctx.shadowBlur = 0;
       ctx.globalAlpha = 1;
@@ -990,71 +990,70 @@
         ctx.restore();
       }
 
-      // Torre direcional neon super colorida (gradiente ciano -> roxo -> magenta!)
+      // Torre direcional neon equilibrada (nítida, sem excesso de brilho)
       ctx.translate(x, y);
       ctx.rotate(angle + Math.PI / 2);
 
-      const bw = isMini ? 13 : 17.5;
-      const bh = 29;
+      const bw = isMini ? 12.5 : 16.5;
+      const bh = 28;
       const barrelGrad = ctx.createLinearGradient(0, kick, 0, -bh + kick);
       barrelGrad.addColorStop(0, colA);
       barrelGrad.addColorStop(0.55, colMid);
       barrelGrad.addColorStop(1, colB);
 
       if (glowOn) {
-        ctx.shadowColor = ready ? colB : colA;
-        ctx.shadowBlur = ready ? 16 * pulse : 8;
+        ctx.shadowColor = ready ? colA : colMid;
+        ctx.shadowBlur = ready ? 7.5 * pulse : 4;
       }
       ctx.fillStyle = barrelGrad;
-      ctx.globalAlpha = ready ? (glowOn ? 0.96 : 0.78) : 0.55;
+      ctx.globalAlpha = ready ? (glowOn ? 0.86 : 0.72) : 0.5;
       ctx.beginPath();
-      ctx.roundRect(-bw / 2, -bh + kick, bw, bh, 5);
+      ctx.roundRect(-bw / 2, -bh + kick, bw, bh, 4.5);
       ctx.fill();
 
-      // Borda neon brilhante do cano
-      ctx.strokeStyle = glowOn ? '#FFFFFF' : pal.ink;
-      ctx.globalAlpha = ready ? 0.65 : 0.3;
-      ctx.lineWidth = 1.3;
+      // Contorno nítido do cano
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = colA;
+      ctx.globalAlpha = ready ? 0.55 : 0.25;
+      ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      // Feixe central branco-neon de energia dentro do cano
-      ctx.shadowColor = colA;
-      ctx.shadowBlur = glowOn ? 10 : 0;
-      ctx.fillStyle = glowOn ? '#FFFFFF' : pal.ink;
-      ctx.globalAlpha = ready ? 0.9 : 0.4;
+      // Filete central suave de energia
+      ctx.fillStyle = glowOn ? '#E8FCFF' : pal.ink;
+      ctx.globalAlpha = ready ? 0.55 : 0.25;
       ctx.beginPath();
-      ctx.roundRect(-2.2, -bh + 4 + kick, 4.4, bh - 10, 2);
+      ctx.roundRect(-1.5, -bh + 5 + kick, 3, bh - 11, 1.5);
       ctx.fill();
 
-      // Boca do canhão iluminada em neon
+      // Boca do canhão com anel neon fino
       ctx.fillStyle = colA;
-      ctx.globalAlpha = ready ? 1 : 0.45;
+      ctx.globalAlpha = ready ? 0.92 : 0.4;
       ctx.beginPath();
-      ctx.roundRect(-bw / 2 - 2, -bh - 1.5 + kick, bw + 4, 4.2, 2);
+      ctx.roundRect(-bw / 2 - 1.5, -bh - 1 + kick, bw + 3, 3.2, 1.6);
       ctx.fill();
 
       ctx.restore();
 
-      // Base circular neon colorida + halo pulsante + núcleo carregado
+      // Base circular neon equilibrada + halo discreto + núcleo carregado
       ctx.save();
-      const baseR = isMini ? 14.5 : 16;
+      const baseR = isMini ? 14 : 15.5;
       if (glowOn && ready) {
-        ctx.strokeStyle = colB;
-        ctx.globalAlpha = 0.36 * pulse;
-        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = colA;
+        ctx.globalAlpha = 0.20 * pulse;
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(x, y, baseR + 5 + (1 - pulse) * 2.5, 0, Math.PI * 2);
+        ctx.arc(x, y, baseR + 4.2, 0, Math.PI * 2);
         ctx.stroke();
         ctx.globalAlpha = 1;
         ctx.shadowColor = colA;
-        ctx.shadowBlur = 16 * pulse;
+        ctx.shadowBlur = 8 * pulse;
       }
 
-      // Preenchimento interno com gradiente neon suave
-      const bodyGrad = ctx.createRadialGradient(x, y, 2, x, y, baseR);
-      bodyGrad.addColorStop(0, colMid);
-      bodyGrad.addColorStop(1, pal.arenaBg);
-      ctx.fillStyle = bodyGrad;
+      // Preenchimento interno discreto
+      const bodyGrad = ctx.createRadialGradient(x, y, 3, x, y, baseR);
+      bodyGrad.addColorStop(0, pal.arenaBg);
+      bodyGrad.addColorStop(1, '#1A1F3C');
+      ctx.fillStyle = glowOn ? bodyGrad : pal.arenaBg;
 
       // Anel externo em gradiente ciano -> magenta
       const ringGrad = ctx.createLinearGradient(x - baseR, y - baseR, x + baseR, y + baseR);
@@ -1062,7 +1061,7 @@
       ringGrad.addColorStop(0.5, colMid);
       ringGrad.addColorStop(1, colB);
       ctx.strokeStyle = ready ? ringGrad : pal.muted;
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       ctx.arc(x, y, baseR, 0, Math.PI * 2);
       ctx.fill();
@@ -1072,7 +1071,7 @@
       if (ready) {
         if (glowOn) {
           ctx.shadowColor = pal.orbGlow || colA;
-          ctx.shadowBlur = 12;
+          ctx.shadowBlur = 6;
         }
         ctx.fillStyle = pal.orb;
         if (isMini && salvoCount > 1) {
