@@ -124,6 +124,7 @@
     badgesGrid: document.getElementById('badges-grid'),
 
     modalThemes: document.getElementById('modal-themes'),
+    btnToggleLang: document.getElementById('btn-toggle-lang'),
     skinList: document.getElementById('skin-list'),
     themeList: document.getElementById('theme-list'),
     btnCloseThemes: document.getElementById('btn-close-themes'),
@@ -205,7 +206,11 @@
 
     el.btnPhotophobia.classList.toggle('active-toggle', save.themeId === 'fotofobia');
     el.btnSound.innerHTML = UTS.icon(save.muted ? 'soundOff' : 'soundOn', 17);
-    el.btnToggleCb.innerHTML = `${UTS.icon('eye', 14)}Dalt.: ${save.colorblind ? 'ON' : 'OFF'}`;
+    const cbTxt = UTS.i18n ? UTS.i18n.t(save.colorblind ? 'btnCbOn' : 'btnCbOff') : (save.colorblind ? 'Dalt.: ON' : 'Dalt.: OFF');
+    el.btnToggleCb.innerHTML = `${UTS.icon('eye', 14)}${cbTxt}`;
+    if (el.btnToggleLang && UTS.i18n) {
+      el.btnToggleLang.textContent = UTS.i18n.lang === 'en' ? 'EN → PT' : 'PT → EN';
+    }
   }
 
   function hydrateStaticIcons() {
@@ -220,7 +225,9 @@
     const rank = UTS.getRank(Math.max(save.bestScore, save.bestMegaScore || 0));
     el.homeRankBadge.innerHTML = UTS.icon(rank.iconKey || 'crystal', 20);
     el.homeRankTitle.textContent = rank.title;
-    el.homeBestStats.textContent = `Recorde: ${Math.max(save.bestScore, save.bestMegaScore || 0)} pts • Combo Máx: ×${save.bestCombo}`;
+    el.homeBestStats.textContent = UTS.i18n
+      ? UTS.i18n.t('recordLine', Math.max(save.bestScore, save.bestMegaScore || 0), save.bestCombo)
+      : `Recorde: ${Math.max(save.bestScore, save.bestMegaScore || 0)} pts • Combo Máx: ×${save.bestCombo}`;
 
     if (el.demolitionBestLabel) {
       el.demolitionBestLabel.textContent = (save.bestMegaScore || 0) > 0
@@ -247,26 +254,27 @@
 
   function updateHUD() {
     if (!session.sim || !session.level) return;
+    const t = (k) => (UTS.i18n ? UTS.i18n.t(k) : k);
     if (session.mode === 'campaign') {
-      el.modePill.textContent = `CAMPANHA • ARENA ${session.stageNum}`;
-      el.livesLbl.textContent = 'VIDAS';
+      el.modePill.textContent = `${UTS.i18n && UTS.i18n.lang === 'en' ? 'CAMPAIGN • ARENA' : 'CAMPANHA • ARENA'} ${session.stageNum}`;
+      el.livesLbl.textContent = t('lblLives');
       el.lives.innerHTML = UTS.renderHearts(session.lives, UTS.MAX_LIVES);
     } else if (session.mode === 'procedural') {
-      el.modePill.textContent = `PROCEDURAL • MAPA ${session.stageNum}`;
-      el.livesLbl.textContent = 'VIDAS';
+      el.modePill.textContent = `${UTS.i18n && UTS.i18n.lang === 'en' ? 'PROCEDURAL • MAP' : 'PROCEDURAL • MAPA'} ${session.stageNum}`;
+      el.livesLbl.textContent = t('lblLives');
       el.lives.innerHTML = UTS.renderHearts(session.lives, UTS.MAX_LIVES);
     } else if (session.mode === 'demolition') {
-      el.modePill.textContent = `DEMOLIÇÃO • ONDA ${session.stageNum}`;
-      el.livesLbl.textContent = 'VIDAS';
+      el.modePill.textContent = `${UTS.i18n && UTS.i18n.lang === 'en' ? 'DEMOLITION • WAVE' : 'DEMOLIÇÃO • ONDA'} ${session.stageNum}`;
+      el.livesLbl.textContent = t('lblLives');
       el.lives.innerHTML = UTS.renderHearts(session.lives, UTS.MAX_LIVES);
     } else if (session.mode === 'daily') {
-      el.modePill.textContent = `DESAFIO DIÁRIO #${session.dailyPack.info.edition}`;
-      el.livesLbl.textContent = 'RODADA';
+      el.modePill.textContent = `${UTS.i18n && UTS.i18n.lang === 'en' ? 'DAILY' : 'DESAFIO DIÁRIO'} #${session.dailyPack.info.edition}`;
+      el.livesLbl.textContent = t('lblRound');
       el.lives.textContent = `${session.dailyIndex + 1}/${UTS.DAILY_ROUNDS}`;
     } else {
-      el.modePill.textContent = 'LABORATÓRIO ASMR';
-      el.livesLbl.textContent = 'MODO';
-      el.lives.textContent = 'LIVRE';
+      el.modePill.textContent = UTS.i18n && UTS.i18n.lang === 'en' ? 'ASMR SANDBOX' : 'LABORATÓRIO ASMR';
+      el.livesLbl.textContent = t('lblMode');
+      el.lives.textContent = t('lblFree');
     }
 
     el.stageTitle.textContent = session.level.title;
@@ -288,11 +296,11 @@
     if (session.sim.shotFired && !session.sim.finished && session.canSkipShot) {
       el.btnFire.disabled = false;
       el.btnFire.classList.add('skip-mode');
-      el.btnFire.textContent = 'ENCERRAR TIRO';
+      el.btnFire.textContent = t('abortBtn');
     } else {
       el.btnFire.disabled = session.sim.shotFired;
       el.btnFire.classList.remove('skip-mode');
-      el.btnFire.textContent = 'DISPARAR 1 TIRO';
+      el.btnFire.textContent = t('fireBtn');
     }
 
     // Botão Seed no Modo Procedural
@@ -324,10 +332,10 @@
 
     if (el.btnHint) {
       el.btnHint.innerHTML = session.mode === 'sandbox'
-        ? `${UTS.icon('hint', 14)} Livre`
+        ? `${UTS.icon('hint', 14)} ${t('hintFree')}`
         : session.showHint
-          ? `${UTS.icon('hint', 14)} Ativa`
-          : `${UTS.icon('hint', 14)} Dica (${session.hintsLeft})`;
+          ? `${UTS.icon('hint', 14)} ${t('hintActive')}`
+          : `${UTS.icon('hint', 14)} ${t('hintLabel')} (${session.hintsLeft})`;
     }
   }
 
@@ -489,6 +497,20 @@
   }
 
   async function runRewardedPlacement(label, placement = 'revive') {
+    // 1. Poki SDK v2 ou CrazyGames SDK v3 (se rodando em portal web)
+    if (UTS.Portal && UTS.Portal.isPortalIframe()) {
+      const portalRes = await UTS.Portal.showRewardedAd(placement);
+      if (portalRes === true) {
+        showToast(`${label} liberado!`);
+        return true;
+      }
+      if (portalRes === false) {
+        showToast(UTS.i18n && UTS.i18n.lang === 'en' ? 'Watch the full ad to earn the reward.' : 'Assista ao anúncio até o fim para receber o bônus.');
+        return false;
+      }
+    }
+
+    // 2. Android Capacitor (Google AdMob)
     if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
       const admob = window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
       if (admob && admob.prepareRewardVideoAd && admob.showRewardVideoAd) {
@@ -544,6 +566,7 @@
     session.lastAimAngle = session.aimAngle;
     session.lastShotAngle = session.aimAngle;
     session.canSkipShot = false;
+    if (UTS.Portal) UTS.Portal.gameplayStart();
     session.sim.fire(session.aimAngle);
     renderer.triggerRecoil(1.0);
     UTS.audio.playLaunch();
@@ -638,6 +661,7 @@
           save.bossesDefeated = (save.bossesDefeated || 0) + 1;
           persistSave(save);
           unlockBadge('boss_slayer');
+          if (UTS.Portal) UTS.Portal.happyTime();
         }
         if (!pal.photophobia) {
           session.hitStopTimer = 0.048;
@@ -727,9 +751,11 @@
     if (cleared) {
       UTS.audio.playVictory();
       renderer.spawnConfetti(UTS.getPalette(save.themeId, save.colorblind));
+      if (UTS.Portal) UTS.Portal.happyTime();
     } else {
       UTS.audio.playNearMiss();
     }
+    if (UTS.Portal) UTS.Portal.gameplayStop();
 
     el.resCombo.textContent = `×${sim.combo}`;
     el.resOrbs.textContent = String(sim.maxOrbsSeen);
@@ -761,7 +787,8 @@
         el.btnResNext.textContent = isProc
           ? `GERAR MAPA #${session.stageNum + 1} →`
           : `IR PARA ARENA ${session.stageNum + 1} →`;
-        el.btnResNext.onclick = () => {
+        el.btnResNext.onclick = async () => {
+          if (UTS.Portal) await UTS.Portal.maybeCommercialBreak();
           session.stageNum += 1;
           session.showHint = false;
           session.reviveUsedThisStage = false;
@@ -1013,6 +1040,11 @@
       el.btnResReplay.classList.toggle('hidden', typeof session.lastShotAngle !== 'number');
     }
 
+    if (UTS.Portal && UTS.Portal.isPortalIframe()) {
+      el.btnResStory.classList.add('hidden');
+      el.btnResCopy.classList.add('hidden');
+    }
+
     el.modalResult.classList.remove('hidden');
   }
 
@@ -1079,6 +1111,7 @@
   }
 
   function openHomeModal() {
+    if (UTS.Portal) UTS.Portal.gameplayStop();
     refreshHomeStats();
     el.modalHome.classList.remove('hidden');
   }
@@ -1429,6 +1462,19 @@
   };
   el.btnCloseThemes.onclick = () => el.modalThemes.classList.add('hidden');
 
+  if (el.btnToggleLang && UTS.i18n) {
+    el.btnToggleLang.onclick = () => {
+      const next = UTS.i18n.lang === 'en' ? 'pt' : 'en';
+      save.lang = next;
+      persistSave(save);
+      UTS.i18n.setLang(next);
+      applyThemeCSS();
+      refreshHomeStats();
+      updateHUD();
+      showToast(next === 'en' ? 'Language: English' : 'Idioma: Português');
+    };
+  }
+
   if (el.btnOpenStages && el.modalStages) {
     el.btnOpenStages.onclick = () => {
       renderStagesModal();
@@ -1588,10 +1634,21 @@
     requestAnimationFrame(loop);
   }
 
-  // Inicialização (suporta link direto com ?seed=XXXX para desafiar amigos!)
+  // Inicialização (suporta Poki SDK, CrazyGames SDK, AdMob, i18n EN/PT e ?seed=XXXX!)
   hydrateStaticIcons();
+  if (UTS.i18n) {
+    const startLang = save.lang || UTS.i18n.lang;
+    UTS.i18n.setLang(startLang);
+  }
   applyThemeCSS();
   initAdMobIfNative();
+  if (UTS.Portal) {
+    UTS.Portal.init().then(() => {
+      if (UTS.Portal.isPortalIframe() && el.btnCopySeed) {
+        el.btnCopySeed.classList.add('hidden');
+      }
+    });
+  }
   const urlSeedRaw = new URLSearchParams(window.location.search).get('seed');
   if (urlSeedRaw && /^[0-9a-fA-F]{1,6}$/.test(urlSeedRaw)) {
     const parsed = parseInt(urlSeedRaw, 16);
@@ -1604,8 +1661,8 @@
   }
   requestAnimationFrame(loop);
 
-  // Registro opcional de Service Worker PWA
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  // Registro opcional de Service Worker PWA (desativado dentro de iframes Poki / CrazyGames)
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !(UTS.Portal && UTS.Portal.isPortalIframe())) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 })();

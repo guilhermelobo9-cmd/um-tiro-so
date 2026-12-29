@@ -48,15 +48,15 @@
         <span class="stat-val hearts-row" id="hud-lives"></span>
       </div>
       <div class="stat-chip">
-        <span class="stat-label">ALVOS</span>
+        <span class="stat-label" id="lbl-targets">ALVOS</span>
         <span class="stat-val" id="hud-targets">0/0</span>
       </div>
       <div class="stat-chip">
-        <span class="stat-label">COMBO</span>
+        <span class="stat-label" id="lbl-combo">COMBO</span>
         <span class="stat-val accent" id="hud-combo">×0</span>
       </div>
       <div class="stat-chip">
-        <span class="stat-label">PONTOS</span>
+        <span class="stat-label" id="lbl-score">PONTOS</span>
         <span class="stat-val" id="hud-score">0</span>
       </div>
     </section>
@@ -112,9 +112,9 @@
     <!-- Modal Inicial / Menu Principal -->
     <div id="modal-home" class="modal-backdrop">
       <div class="modal-card home-card" role="dialog" aria-modal="true" aria-labelledby="home-title">
-        <div class="brand-badge">REAÇÃO EM CADEIA • FÍSICA + ASMR</div>
+        <div id="home-brand-badge" class="brand-badge">REAÇÃO EM CADEIA • FÍSICA + ASMR</div>
         <h2 id="home-title" class="hero-title">UM TIRO SÓ</h2>
-        <p class="hero-desc">
+        <p id="home-hero-desc" class="hero-desc">
           Você tem <strong>apenas 1 disparo</strong>. Atravesse portais <strong>×3</strong>, curve em vórtices e detone bombas em dominó para limpar <strong>100% dos cristais</strong>.
         </p>
 
@@ -131,34 +131,34 @@
 
         <div class="menu-stack">
           <button id="btn-play-campaign" class="primary-cta" type="button">
-            <span class="btn-title-row"><span data-ico="play"></span>JOGAR CAMPANHA</span>
+            <span class="btn-title-row"><span data-ico="play"></span><span id="lbl-play-campaign">JOGAR CAMPANHA</span></span>
             <small id="campaign-continue-label">1 tiro por arena • Progressão em 5 patamares</small>
           </button>
 
           <button id="btn-play-demolition" class="mega-cta" type="button">
-            <span class="btn-title-row"><span data-ico="demolition"></span>DEMOLIÇÃO TOTAL (100+ ALVOS)</span>
+            <span class="btn-title-row"><span data-ico="demolition"></span><span id="lbl-play-demolition">DEMOLIÇÃO TOTAL (100+ ALVOS)</span></span>
             <small id="demolition-best-label">Rajada de 5 micro-bolinhas • Mega destruição</small>
           </button>
 
           <button id="btn-play-procedural" class="secondary-cta proc-cta" type="button">
-            <span class="btn-title-row"><span data-ico="procedural"></span>MAPAS PROCEDURAIS (INFINITO)</span>
+            <span class="btn-title-row"><span data-ico="procedural"></span><span id="lbl-play-procedural">MAPAS PROCEDURAIS (INFINITO)</span></span>
             <small id="procedural-best-label">Mapas inéditos por seed • 6 biomas + Chefes</small>
           </button>
 
           <button id="btn-play-daily" class="secondary-cta" type="button">
-            <span class="btn-title-row"><span data-ico="daily"></span>DESAFIO DIÁRIO</span>
+            <span class="btn-title-row"><span data-ico="daily"></span><span id="lbl-play-daily">DESAFIO DIÁRIO</span></span>
             <small id="daily-edition-label">5 arenas iguais para todo mundo hoje</small>
           </button>
 
           <button id="btn-play-sandbox" class="secondary-cta" type="button">
-            <span class="btn-title-row"><span data-ico="sandbox"></span>LABORATÓRIO ASMR</span>
-            <small>Pinte centenas de blocos e monte cascatas</small>
+            <span class="btn-title-row"><span data-ico="sandbox"></span><span id="lbl-play-sandbox">LABORATÓRIO ASMR</span></span>
+            <small id="lbl-play-sandbox-sub">Pinte centenas de blocos e monte cascatas</small>
           </button>
         </div>
 
         <div class="settings-row">
-          <button id="btn-open-stages" class="ghost-btn btn-inline" type="button"><span data-ico="grid"></span>Fases</button>
-          <button id="btn-open-themes" class="ghost-btn btn-inline" type="button"><span data-ico="themes"></span>Temas</button>
+          <button id="btn-open-stages" class="ghost-btn btn-inline" type="button"><span data-ico="grid"></span><span id="lbl-btn-stages">Fases</span></button>
+          <button id="btn-open-themes" class="ghost-btn btn-inline" type="button"><span data-ico="themes"></span><span id="lbl-btn-themes">Temas</span></button>
           <button id="btn-toggle-cb" class="ghost-btn btn-inline" type="button"><span data-ico="eye"></span>Dalt.: OFF</button>
         </div>
       </div>
@@ -192,14 +192,14 @@
           <button id="btn-res-next" class="primary-cta" type="button">PRÓXIMA ARENA →</button>
           <button id="btn-res-retry-perfect" class="ghost-btn hidden" type="button">Tentar 100% Perfeito nesta Onda</button>
           <button id="btn-res-revive" class="secondary-cta hidden" type="button">
-            <span class="btn-title-row"><span data-ico="video"></span>GANHAR +1 VIDA EXTRA</span>
-            <small>Continue na mesma arena sem perder a série</small>
+            <span class="btn-title-row"><span data-ico="video"></span><span id="lbl-res-revive">GANHAR +1 VIDA EXTRA</span></span>
+            <small id="lbl-res-revive-sub">Continue na mesma arena sem perder a série</small>
           </button>
-          <button id="btn-res-hint" class="ghost-btn btn-inline hidden" type="button"><span data-ico="hint"></span>Tentar com Zona de Dica</button>
+          <button id="btn-res-hint" class="ghost-btn btn-inline hidden" type="button"><span data-ico="hint"></span><span id="lbl-res-hint">Tentar com Zona de Dica</span></button>
           <div class="share-row">
-            <button id="btn-res-replay" class="ghost-btn btn-inline" type="button"><span data-ico="replay"></span>Rever Tiro</button>
-            <button id="btn-res-story" class="ghost-btn btn-inline" type="button"><span data-ico="camera"></span>Card Stories</button>
-            <button id="btn-res-copy" class="ghost-btn btn-inline hidden" type="button"><span data-ico="copy"></span>Copiar</button>
+            <button id="btn-res-replay" class="ghost-btn btn-inline" type="button"><span data-ico="replay"></span><span id="lbl-res-replay">Rever Tiro</span></button>
+            <button id="btn-res-story" class="ghost-btn btn-inline" type="button"><span data-ico="camera"></span><span id="lbl-res-story">Card Stories</span></button>
+            <button id="btn-res-copy" class="ghost-btn btn-inline hidden" type="button"><span data-ico="copy"></span><span id="lbl-res-copy">Copiar</span></button>
           </div>
         </div>
       </div>
@@ -210,7 +210,10 @@
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="themes-title">
         <div class="modal-header-inline">
           <h3 id="themes-title">Temas &amp; Skins de Orbes</h3>
-          <button id="btn-close-themes" class="icon-btn" type="button" aria-label="Fechar">✕</button>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button id="btn-toggle-lang" class="seed-btn" type="button" title="Trocar Idioma / Switch Language">PT / EN</button>
+            <button id="btn-close-themes" class="icon-btn" type="button" aria-label="Fechar">✕</button>
+          </div>
         </div>
         <p class="modal-note">Escolha o visual da arena (inclui <strong>Fotofobia Suave</strong> sem flashes) e personalize suas bolinhas:</p>
         <div class="section-mini-label">SKINS DE ORBES</div>
@@ -245,7 +248,7 @@
     <div id="modal-stages" class="modal-backdrop hidden">
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="stages-title">
         <div class="modal-header-inline">
-          <h3 id="stages-title" class="btn-title-row"><span data-ico="grid" data-ico-size="18"></span>Arenas da Campanha</h3>
+          <h3 id="stages-title" class="btn-title-row"><span data-ico="grid" data-ico-size="18"></span><span id="lbl-stages-title">Arenas da Campanha</span></h3>
           <button id="btn-close-stages" class="icon-btn" type="button" aria-label="Fechar">✕</button>
         </div>
         <p id="stages-summary" class="modal-note">Escolha qualquer arena já desbloqueada para jogar ou treinar:</p>
@@ -257,7 +260,7 @@
     <div id="modal-badges" class="modal-backdrop hidden">
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="badges-title">
         <div class="modal-header-inline">
-          <h3 id="badges-title" class="btn-title-row"><span data-ico="medal" data-ico-size="18"></span>Selos de Maestria</h3>
+          <h3 id="badges-title" class="btn-title-row"><span data-ico="medal" data-ico-size="18"></span><span id="lbl-badges-title">Selos de Maestria</span></h3>
           <button id="btn-close-badges" class="icon-btn" type="button" aria-label="Fechar">✕</button>
         </div>
         <p id="badges-summary" class="modal-note">Desbloqueie selos geométricos dominando cada mecânica do jogo:</p>
@@ -269,13 +272,13 @@
     <div id="modal-seed" class="modal-backdrop hidden">
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="seed-title">
         <div class="modal-header-inline">
-          <h3 id="seed-title" class="btn-title-row"><span data-ico="procedural"></span>Desafio por Seed</h3>
+          <h3 id="seed-title" class="btn-title-row"><span data-ico="procedural"></span><span id="lbl-seed-title">Desafio por Seed</span></h3>
           <button id="btn-close-seed" class="icon-btn" type="button" aria-label="Fechar">✕</button>
         </div>
         <p class="modal-note">Compartilhe esta Seed para um amigo jogar exatamente o mesmo mapa procedural, ou digite uma Seed recebida:</p>
         <div class="seed-box">
           <span id="seed-current-display" class="seed-code-big">#0000</span>
-          <button id="btn-copy-seed" class="ghost-btn btn-inline" type="button"><span data-ico="copy"></span>Copiar Link</button>
+          <button id="btn-copy-seed" class="ghost-btn btn-inline" type="button"><span data-ico="copy"></span><span id="lbl-copy-seed">Copiar Link</span></button>
         </div>
         <div class="seed-input-row">
           <input id="input-seed" class="seed-input" type="text" maxlength="6" placeholder="Ex: EB4E" autocomplete="off" />
@@ -290,6 +293,8 @@
 
   <script src="js/config.js"></script>
   <script src="js/icons.js"></script>
+  <script src="js/portal-sdk.js"></script>
+  <script src="js/i18n.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/physics.js"></script>
   <script src="js/levels.js"></script>

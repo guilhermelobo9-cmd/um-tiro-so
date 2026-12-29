@@ -1,4 +1,4 @@
-const CACHE_NAME = 'um-tiro-so-v19';
+const CACHE_NAME = 'um-tiro-so-v20';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,8 @@ const ASSETS = [
   './assets/icon.svg',
   './js/config.js',
   './js/icons.js',
+  './js/portal-sdk.js',
+  './js/i18n.js',
   './js/audio.js',
   './js/physics.js',
   './js/levels.js',
