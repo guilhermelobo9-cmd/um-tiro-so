@@ -346,6 +346,14 @@
     };
   };
 
+  // Arsenal de 4 Poderes das Bolinhas (custo: 1 carga por disparo; infinito no Laboratório)
+  UTS.ORB_POWERS = [
+    { id: 'pierce', name: 'Perfurante', nameEn: 'Pierce', desc: 'Atravessa 2 cristais sem desviar', descEn: 'Pierces through 2 crystals', iconKey: 'pierce', color: '#FFE066' },
+    { id: 'explosive', name: 'Explosiva', nameEn: 'Blast', desc: '3 mini-explosões em área ao bater', descEn: '3 area blast hits on impact', iconKey: 'explosive', color: '#FF6B35' },
+    { id: 'triple', name: 'Rajada ×3', nameEn: 'Triple', desc: 'Dispara 3 bolinhas em leque', descEn: 'Fires 3 orbs in a spread', iconKey: 'triple', color: '#00E5FF' },
+    { id: 'giant', name: 'Gigante', nameEn: 'Giant', desc: 'Bola 1.85× maior com 2 de dano', descEn: '1.85× larger orb with 2× damage', iconKey: 'giant', color: '#FF3D8B' }
+  ];
+
   UTS.RANKS = [
     { min: 0, title: 'Aprendiz de Faísca', iconKey: 'crystal' },
     { min: 1000, title: 'Arquiteto de Ricochete', iconKey: 'portal' },

@@ -247,6 +247,60 @@ html, body {
   color: #0B0E1A;
 }
 
+.power-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 2px;
+}
+
+.power-charges-pill {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: rgba(255, 224, 102, 0.14);
+  border: 1px solid #FFE066;
+  color: #FFE066;
+  font-size: 11px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.power-chip {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 8px;
+  border: 1px solid var(--arena-border);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.power-chip.armed {
+  border-color: var(--p-col, var(--accent));
+  background: var(--p-col, var(--accent));
+  color: #0B0E1A;
+}
+
+.power-chip:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .streak-cta {
   border-color: #FFB800;
 }

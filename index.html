@@ -65,7 +65,6 @@
     <div class="stage-subtitle-bar">
       <span class="diff-pill" id="hud-diff-pill">AQUECIMENTO</span>
       <span id="hud-subtitle" class="subtitle-text">Arraste na arena para mirar • Solte para disparar!</span>
-      <button id="btn-pierce" class="pierce-btn hidden" type="button" title="Ativar Tiro Perfurante (atravessa 2 cristais)">Perfurante (1)</button>
       <button id="btn-seed" class="seed-btn hidden" type="button" title="Copiar ou inserir Seed Procedural">#0000</button>
       <button id="btn-turbo" class="turbo-btn hidden" type="button">3.5×</button>
     </div>
@@ -77,6 +76,15 @@
         <div id="mega-progress-marker" class="mega-progress-marker" style="left:85%"></div>
       </div>
       <span id="mega-progress-label" class="mega-progress-label">0% / 85%</span>
+    </div>
+
+    <!-- Barra Compacta de Poderes das Bolinhas (Perfurante, Explosiva, Rajada ×3, Gigante) -->
+    <div id="power-bar" class="power-bar" role="toolbar" aria-label="Poderes das bolinhas">
+      <span id="power-charges-pill" class="power-charges-pill" title="Cargas de poder">2</span>
+      <button data-power="pierce" class="power-chip" type="button"><span data-ico="pierce" data-ico-size="12"></span><span>Perfurante</span></button>
+      <button data-power="explosive" class="power-chip" type="button"><span data-ico="explosive" data-ico-size="12"></span><span>Explosiva</span></button>
+      <button data-power="triple" class="power-chip" type="button"><span data-ico="triple" data-ico-size="12"></span><span>Rajada ×3</span></button>
+      <button data-power="giant" class="power-chip" type="button"><span data-ico="giant" data-ico-size="12"></span><span>Gigante</span></button>
     </div>
 
     <!-- Área Central do Canvas HiDPI -->

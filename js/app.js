@@ -56,7 +56,8 @@
     btnRec: document.getElementById('btn-rec'),
     recLabel: document.getElementById('rec-label'),
     btnHelp: document.getElementById('btn-help'),
-    btnPierce: document.getElementById('btn-pierce'),
+    powerBar: document.getElementById('power-bar'),
+    powerChargesPill: document.getElementById('power-charges-pill'),
     btnSeed: document.getElementById('btn-seed'),
     megaProgWrap: document.getElementById('mega-progress-wrap'),
     megaProgFill: document.getElementById('mega-progress-fill'),
@@ -149,8 +150,8 @@
     procRunSeed: 1,
     hintsLeft: 2,
     showHint: false,
-    pierceCharges: 1,
-    pierceArmed: false,
+    powerCharges: 2,
+    armedPower: null, // 'pierce' | 'explosive' | 'triple' | 'giant' | null
     streakCount: 0,
     streakClearCounter: 0,
 
@@ -322,15 +323,27 @@
       el.btnFire.textContent = t('fireBtn');
     }
 
-    // Botão Tiro Perfurante (disponível quando há cargas e tiro ainda não foi disparado)
-    if (el.btnPierce) {
-      const showP = session.mode !== 'sandbox' && !session.sim.shotFired && session.pierceCharges > 0;
-      el.btnPierce.classList.toggle('hidden', !showP);
-      if (showP) {
-        el.btnPierce.classList.toggle('armed', !!session.pierceArmed);
-        const pLbl = UTS.i18n && UTS.i18n.lang === 'en' ? 'Pierce' : 'Perfurante';
-        el.btnPierce.innerHTML = `${UTS.icon('pierce', 11)} ${session.pierceArmed ? 'ON' : `${pLbl} (${session.pierceCharges})`}`;
+    // Barra compacta de 4 poderes das bolinhas (infinito no Laboratório ASMR!)
+    if (el.powerBar) {
+      const inFlight = !!(session.sim && session.sim.shotFired);
+      const isInfinite = session.mode === 'sandbox';
+      el.powerBar.classList.toggle('hidden', inFlight);
+      if (el.powerChargesPill) {
+        el.powerChargesPill.textContent = isInfinite ? '∞' : String(session.powerCharges);
       }
+      const isEn = !!(UTS.i18n && UTS.i18n.lang === 'en');
+      const chips = el.powerBar.querySelectorAll('[data-power]');
+      chips.forEach((chip) => {
+        const pid = chip.getAttribute('data-power');
+        const def = UTS.ORB_POWERS ? UTS.ORB_POWERS.find((p) => p.id === pid) : null;
+        if (def) {
+          chip.style.setProperty('--p-col', def.color);
+          const lblSpan = chip.querySelector('span:last-child');
+          if (lblSpan) lblSpan.textContent = isEn ? def.nameEn : def.name;
+        }
+        chip.classList.toggle('armed', session.armedPower === pid);
+        chip.disabled = !isInfinite && session.powerCharges <= 0 && session.armedPower !== pid;
+      });
     }
 
     // Botão Seed no Modo Procedural
@@ -375,7 +388,7 @@
     session.sim = new UTS.ArenaSimulation(level, false);
     session.turbo = false;
     session.canSkipShot = false;
-    session.pierceArmed = false;
+    session.armedPower = null;
     session.hitStopTimer = 0;
     session.slowMoCuePlayed = false;
     session.roundResolved = false;
@@ -396,8 +409,8 @@
     session.maxComboSession = 0;
     session.hintsLeft = 2;
     session.showHint = false;
-    session.pierceCharges = 1;
-    session.pierceArmed = false;
+    session.powerCharges = 2;
+    session.armedPower = null;
     session.streakClearCounter = 0;
     session.reviveUsedThisStage = false;
     el.sandboxToolbar.classList.add('hidden');
@@ -447,8 +460,8 @@
     session.maxComboSession = 0;
     session.hintsLeft = 2;
     session.showHint = false;
-    session.pierceCharges = 1;
-    session.pierceArmed = false;
+    session.powerCharges = 2;
+    session.armedPower = null;
     session.streakClearCounter = 0;
     session.reviveUsedThisStage = false;
     session.preloadedMega = null;
@@ -466,8 +479,8 @@
     session.maxComboSession = 0;
     session.hintsLeft = 2;
     session.showHint = false;
-    session.pierceCharges = 1;
-    session.pierceArmed = false;
+    session.powerCharges = 2;
+    session.armedPower = null;
     session.streakClearCounter = 0;
     session.reviveUsedThisStage = false;
     session.procRunSeed = customSeed !== null
@@ -488,8 +501,8 @@
     session.maxComboSession = 0;
     session.hintsLeft = 1;
     session.showHint = false;
-    session.pierceCharges = 1;
-    session.pierceArmed = false;
+    session.powerCharges = 2;
+    session.armedPower = null;
     session.streakClearCounter = 0;
     session.reviveUsedThisStage = false;
     session.procRunSeed = (((Date.now() ^ Math.floor(Math.random() * 0xFFFFFF)) >>> 0) || 7777);
@@ -626,13 +639,14 @@
     session.lastAimAngle = session.aimAngle;
     session.lastShotAngle = session.aimAngle;
     session.canSkipShot = false;
-    const usePierce = session.pierceArmed && session.pierceCharges > 0;
-    if (usePierce) {
-      session.pierceCharges -= 1;
-      session.pierceArmed = false;
+    const isSandbox = session.mode === 'sandbox';
+    const activeP = session.armedPower && (isSandbox || session.powerCharges > 0) ? session.armedPower : null;
+    if (activeP && !isSandbox) {
+      session.powerCharges -= 1;
     }
+    session.armedPower = null;
     if (UTS.Portal) UTS.Portal.gameplayStart();
-    session.sim.fire(session.aimAngle, UTS.LAUNCHER_X, UTS.LAUNCHER_Y, null, usePierce ? { pierceCount: 2 } : null);
+    session.sim.fire(session.aimAngle, UTS.LAUNCHER_X, UTS.LAUNCHER_Y, null, activeP ? { power: activeP } : null);
     renderer.triggerRecoil(1.0);
     UTS.audio.playLaunch();
     updateHUD();
@@ -718,6 +732,10 @@
         renderer.spawnBurst(ev.x, ev.y, mCol, 14, 160, pal.photophobia);
         renderer.spawnFloatText(ev.x, ev.y - 16, 'IMPLOSÃO!', mCol, true);
         UTS.audio.playMagnetPull();
+      } else if (ev.kind === 'power_boom') {
+        renderer.spawnShockwave(ev.x, ev.y, ev.blastR || 54, '#FF6B35', pal.photophobia);
+        renderer.spawnBurst(ev.x, ev.y, '#FF6B35', 12, 175, pal.photophobia);
+        UTS.audio.playBomb(0);
       } else if (ev.kind === 'boss_shield') {
         renderer.spawnBurst(ev.x, ev.y, pal.accent, 6, 120, pal.photophobia);
         renderer.spawnFloatText(ev.x, ev.y - 12, 'ESCUDO!', pal.accent, false);
@@ -841,11 +859,11 @@
     el.btnResHint.classList.add('hidden');
     if (el.btnResRetryPerfect) el.btnResRetryPerfect.classList.add('hidden');
 
-    // Recarga de Tiro Perfurante: a cada 3 limpezas 100% ou Combo >= 25
-    if ((cleared && (++session.streakClearCounter % 3 === 0)) || sim.combo >= 25) {
-      if (session.pierceCharges < 3) {
-        session.pierceCharges++;
-        showToast('Tiro Perfurante carregado!');
+    // Recarga de Poderes: a cada 2 limpezas 100% ou Combo >= 20
+    if ((cleared && (++session.streakClearCounter % 2 === 0)) || sim.combo >= 20) {
+      if (session.powerCharges < 4) {
+        session.powerCharges++;
+        showToast('+1 Carga de Poder!');
       }
     }
 
@@ -1512,13 +1530,29 @@
   el.btnPlayDaily.onclick = () => startDaily();
   el.btnPlaySandbox.onclick = () => startSandbox(false);
 
-  if (el.btnPierce) {
-    el.btnPierce.onclick = () => {
-      if (session.pierceCharges <= 0 || !session.sim || session.sim.shotFired) return;
-      session.pierceArmed = !session.pierceArmed;
+  if (el.powerBar) {
+    el.powerBar.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-power]');
+      if (!btn || !session.sim || session.sim.shotFired) return;
+      const pid = btn.getAttribute('data-power');
+      const isSandbox = session.mode === 'sandbox';
+      if (session.armedPower === pid) {
+        session.armedPower = null;
+        updateHUD();
+        return;
+      }
+      if (!isSandbox && session.powerCharges <= 0) {
+        showToast('Sem cargas! Faça limpezas 100% ou Combo ×20 para recarregar.');
+        return;
+      }
+      session.armedPower = pid;
       updateHUD();
-      showToast(session.pierceArmed ? 'Tiro Perfurante ARMADO (atravessa 2 cristais)!' : 'Tiro Perfurante desativado');
-    };
+      const def = UTS.ORB_POWERS ? UTS.ORB_POWERS.find((p) => p.id === pid) : null;
+      if (def) {
+        const isEn = !!(UTS.i18n && UTS.i18n.lang === 'en');
+        showToast(`${isEn ? def.nameEn : def.name}: ${isEn ? def.descEn : def.desc}`);
+      }
+    });
   }
 
   if (el.btnSandboxMega) {
@@ -1737,7 +1771,7 @@
       lastAimAngle: session.lastAimAngle,
       aimPoints,
       ghostAimPoints,
-      pierceArmed: session.pierceArmed,
+      activePower: session.armedPower,
       aimCancelling: session.aimCancelling,
       showHint: session.showHint,
       solutionAngle: fuzzyHintAngle,

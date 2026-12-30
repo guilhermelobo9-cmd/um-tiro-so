@@ -427,8 +427,8 @@
         this.drawAimLaser(ctx, state.aimPoints, pal, state.aimCancelling);
       }
 
-      // Canhão / Lançador na base (exibe bolinhas menores + grau exato + marca do último tiro + aura Perfurante!)
-      this.drawLauncher(ctx, state.aimAngle, pal, !state.shotFired, state.orbRadius, state.salvoCount, state.lastAimAngle, !!state.pierceArmed);
+      // Canhão / Lançador na base (exibe bolinhas menores + grau exato + marca do último tiro + poder armado!)
+      this.drawLauncher(ctx, state.aimAngle, pal, !state.shotFired, state.orbRadius, state.salvoCount, state.lastAimAngle, state.activePower || null);
 
       // Ondas de choque
       for (const sw of this.shockwaves) {
@@ -1054,16 +1054,17 @@
       ctx.restore();
     }
 
-    drawLauncher(ctx, angle, pal, ready, orbRadius = 7.5, salvoCount = 1, lastAimAngle = null, pierceArmed = false) {
+    drawLauncher(ctx, angle, pal, ready, orbRadius = 7.5, salvoCount = 1, lastAimAngle = null, activePower = null) {
       const x = UTS.LAUNCHER_X;
       const y = UTS.LAUNCHER_Y;
       const isMini = orbRadius < 5.5;
       const kick = this.recoil * 5.5;
       const glowOn = !pal.photophobia;
       const pulse = 0.78 + 0.22 * Math.sin(this.clock * 5.2);
-      const colA = pierceArmed ? (pal.pierce || '#FFE066') : pal.accent;
-      const colMid = pierceArmed ? pal.accent2 : (pal.portal3 || pal.vortex || pal.accent);
-      const colB = pierceArmed ? (pal.pierce || '#FFE066') : pal.accent2;
+      const powerDef = activePower && UTS.ORB_POWERS ? UTS.ORB_POWERS.find((p) => p.id === activePower) : null;
+      const colA = powerDef ? powerDef.color : pal.accent;
+      const colMid = powerDef ? pal.accent2 : (pal.portal3 || pal.vortex || pal.accent);
+      const colB = powerDef ? powerDef.color : pal.accent2;
       ctx.save();
 
       // Trilho base neon equilibrado (ciano -> roxo -> magenta)
@@ -1335,6 +1336,22 @@
           ctx.lineWidth = 2.2;
           ctx.beginPath();
           ctx.arc(orb.x, orb.y, orb.r + 3.2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        if ((orb.explosiveLeft || 0) > 0) {
+          ctx.strokeStyle = '#FF6B35';
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.arc(orb.x, orb.y, orb.r + 3.6, this.clock * 6, this.clock * 6 + Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if ((orb.damage || 1) >= 2) {
+          ctx.strokeStyle = '#FF3D8B';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(orb.x, orb.y, orb.r + 2.8, 0, Math.PI * 2);
           ctx.stroke();
         }
         ctx.restore();

@@ -88,37 +88,64 @@
       const a = clamp(angleRad, -Math.PI + 0.14, -0.14);
       this.shotFired = true;
       const b = baseBounces !== null ? baseBounces : this.baseBounces;
-      const pierceCount = (opts && opts.pierceCount) || 0;
-      const vx = Math.cos(a) * ORB_SPEED;
-      const vy = Math.sin(a) * ORB_SPEED;
-      this.spawnOrb(startX, startY, vx, vy, b, null, pierceCount);
+      const power = (opts && opts.power) || null;
+      const pierceCount = power === 'pierce' ? 2 : ((opts && opts.pierceCount) || 0);
+      const explosiveCount = power === 'explosive' ? 3 : 0;
+      const orbDamage = power === 'giant' ? 2 : 1;
+      const orbScale = power === 'giant' ? 1.85 : 1.0;
+
+      const angles = power === 'triple'
+        ? [clamp(a - 0.13, -Math.PI + 0.14, -0.14), a, clamp(a + 0.13, -Math.PI + 0.14, -0.14)]
+        : [a];
+
+      for (const ang of angles) {
+        const vx = Math.cos(ang) * ORB_SPEED;
+        const vy = Math.sin(ang) * ORB_SPEED;
+        this.spawnOrb(startX, startY, vx, vy, b, null, {
+          pierceLeft: pierceCount,
+          explosiveLeft: explosiveCount,
+          damage: orbDamage,
+          radiusScale: orbScale
+        });
+      }
+
+      const mainVx = Math.cos(a) * ORB_SPEED;
+      const mainVy = Math.sin(a) * ORB_SPEED;
       for (let k = 1; k < this.salvoCount; k++) {
         this.pendingLaunches.push({
           triggerAt: this.time + k * 0.055,
           x: startX,
           y: startY,
-          vx,
-          vy,
+          vx: mainVx,
+          vy: mainVy,
           b,
-          pierceCount
+          orbOpts: {
+            pierceLeft: pierceCount,
+            explosiveLeft: explosiveCount,
+            damage: orbDamage,
+            radiusScale: orbScale
+          }
         });
       }
       if (!this.headless) {
-        this.events.push({ kind: 'launch', x: startX, y: startY, angle: a, pierceCount });
+        this.events.push({ kind: 'launch', x: startX, y: startY, angle: a, power });
       }
     }
 
-    spawnOrb(x, y, vx, vy, bouncesLeft, inheritedCooldowns = null, pierceLeft = 0) {
+    spawnOrb(x, y, vx, vy, bouncesLeft, inheritedCooldowns = null, orbOpts = null) {
       if (this.orbs.length >= this.maxOrbsLimit) return null;
+      const o = typeof orbOpts === 'number' ? { pierceLeft: orbOpts } : (orbOpts || {});
       const orb = {
         id: this.nextOrbId++,
         x,
         y,
         vx,
         vy,
-        r: this.orbRadius,
+        r: this.orbRadius * (o.radiusScale || 1),
         bouncesLeft,
-        pierceLeft,
+        pierceLeft: o.pierceLeft || 0,
+        explosiveLeft: o.explosiveLeft || 0,
+        damage: o.damage || 1,
         alive: true,
         age: 0,
         trail: this.headless ? null : [{ x, y }],
@@ -127,6 +154,43 @@
       this.orbs.push(orb);
       if (this.orbs.length > this.maxOrbsSeen) this.maxOrbsSeen = this.orbs.length;
       return orb;
+    }
+
+    triggerPowerBlast(cx, cy, blastR = 54) {
+      if (!this.headless) {
+        this.events.push({ kind: 'power_boom', x: cx, y: cy, blastR });
+      }
+      for (const e of this.entities) {
+        if (!e.alive) continue;
+        const dx = e.x - cx;
+        const dy = e.y - cy;
+        if (dx * dx + dy * dy > (blastR + (e.r || 14)) ** 2) continue;
+        if (e.type === 'crystal' || e.type === 'boss') {
+          e.hp -= 1;
+          if (e.hp <= 0) {
+            e.alive = false;
+            this.remainingCrystals--;
+            this.combo++;
+            if (e.type === 'boss') {
+              this.bossesBroken++;
+              this.detonateBossSupernova(e);
+            } else if (!this.headless) {
+              this.events.push({ kind: 'crystal_break', x: e.x, y: e.y, r: e.r, tier: e.maxHp, combo: this.combo, fromBomb: true });
+            }
+          } else if (!this.headless) {
+            this.events.push({
+              kind: e.type === 'boss' ? 'boss_hit' : 'crystal_hit',
+              x: e.x, y: e.y, r: e.r, hp: e.hp, maxHp: e.maxHp, combo: this.combo
+            });
+          }
+        } else if (e.type === 'bomb') {
+          this.pendingBombs.push({ bomb: e, triggerAt: this.time + 0.06, chainDepth: 1 });
+        } else if (e.type === 'lightning') {
+          this.pendingLightnings.push({ node: e, triggerAt: this.time + 0.06, chainDepth: 1 });
+        } else if (e.type === 'magnet') {
+          this.triggerMagnet(e);
+        }
+      }
     }
 
     triggerMagnet(node) {
@@ -313,7 +377,7 @@
         const pl = this.pendingLaunches[i];
         if (this.time >= pl.triggerAt) {
           this.pendingLaunches.splice(i, 1);
-          this.spawnOrb(pl.x, pl.y, pl.vx, pl.vy, pl.b, null, pl.pierceCount || 0);
+          this.spawnOrb(pl.x, pl.y, pl.vx, pl.vy, pl.b, null, pl.orbOpts || null);
           if (!this.headless) {
             this.events.push({ kind: 'mini_launch', x: pl.x, y: pl.y });
           }
@@ -490,7 +554,8 @@
                 if (isPiercing) {
                   orb.pierceLeft -= 1;
                 }
-                e.hp -= 1;
+                const dmg = orb.damage || 1;
+                e.hp -= dmg;
                 this.combo++;
                 if (e.hp <= 0) {
                   e.alive = false;
@@ -523,6 +588,10 @@
                     maxHp: e.maxHp,
                     combo: this.combo
                   });
+                }
+                if ((orb.explosiveLeft || 0) > 0) {
+                  orb.explosiveLeft -= 1;
+                  this.triggerPowerBlast(e.x, e.y, 54);
                 }
               }
             }
