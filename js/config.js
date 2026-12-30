@@ -61,6 +61,8 @@
       prism: '#4DFFE3',
       teleportA: '#38BDF8',
       teleportB: '#FF9F1C',
+      magnet: '#A78BFA',
+      pierce: '#FFE066',
       boss: '#FF2E93'
     },
     {
@@ -97,6 +99,8 @@
       prism: '#0EA5A4',
       teleportA: '#0284C7',
       teleportB: '#D97706',
+      magnet: '#6D28D9',
+      pierce: '#D97706',
       boss: '#B5175B'
     },
     {
@@ -133,6 +137,8 @@
       prism: '#8BB8A8',
       teleportA: '#6E9CB8',
       teleportB: '#C98A4B',
+      magnet: '#8E7BA8',
+      pierce: '#C9A45C',
       boss: '#C77A6B'
     },
     {
@@ -171,6 +177,8 @@
       prism: '#4CC9F0',
       teleportA: '#38BDF8',
       teleportB: '#FF9E3D',
+      magnet: '#C084FC',
+      pierce: '#FFE066',
       boss: '#FF477E'
     }
   ];
@@ -187,6 +195,8 @@
     prism: '#56B4E9',    // Azul céu (triângulo divisor)
     teleportA: '#0072B2',
     teleportB: '#E69F00',
+    magnet: '#CC79A7',
+    pierce: '#F0E442',
     boost: '#F0E442'
   };
 

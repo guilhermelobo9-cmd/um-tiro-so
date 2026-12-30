@@ -62,6 +62,7 @@
 
       this.particles = [];
       this.shockwaves = [];
+      this.gridRipples = [];
       this.beams = [];
       this.floatTexts = [];
       this.shakeTime = 0;
@@ -103,6 +104,7 @@
     clearFX() {
       this.particles = [];
       this.shockwaves = [];
+      this.gridRipples = [];
       this.beams = [];
       this.floatTexts = [];
       this.shakeTime = 0;
@@ -145,8 +147,15 @@
       }
     }
 
+    spawnGridRipple(x, y, maxR = 145, amp = 10, photophobia = false) {
+      if (photophobia) return;
+      if (this.gridRipples.length >= 6) this.gridRipples.shift();
+      this.gridRipples.push({ x, y, r: 10, maxR, amp, life: 1 });
+    }
+
     spawnLightningBeam(x, y, dir, color, photophobia = false) {
       this.beams.push({ x, y, dir: dir || 'h', color, life: 1, photophobia });
+      this.spawnGridRipple(x, y, 165, 11, photophobia);
       if (!photophobia) {
         this.shakeTime = 0.14;
         this.shakeMag = 3.8;
@@ -187,6 +196,9 @@
         life: 1,
         color
       });
+      if (maxR >= 55) {
+        this.spawnGridRipple(x, y, maxR * 1.55, Math.min(13, maxR * 0.12), photophobia);
+      }
       if (!photophobia) {
         this.shakeTime = 0.16;
         this.shakeMag = 4.5;
@@ -235,6 +247,13 @@
         sw.life -= dt * 3.2;
         sw.r = sw.maxR * (1 - Math.pow(Math.max(0, sw.life), 2));
         if (sw.life <= 0) this.shockwaves.splice(i, 1);
+      }
+
+      for (let i = this.gridRipples.length - 1; i >= 0; i--) {
+        const rip = this.gridRipples[i];
+        rip.life -= dt * 2.1;
+        rip.r = rip.maxR * (1 - Math.pow(Math.max(0, rip.life), 1.7));
+        if (rip.life <= 0) this.gridRipples.splice(i, 1);
       }
 
       for (let i = this.beams.length - 1; i >= 0; i--) {
@@ -304,11 +323,42 @@
         ctx.translate(-this.camFocusX, -this.camFocusY);
       }
 
-      // Matriz de pontos sutil
+      // Matriz de pontos elástica (ondula fisicamente com explosões de bombas, raios e chefes!)
+      const hasRipples = !pal.photophobia && this.gridRipples.length > 0;
       ctx.fillStyle = pal.gridDot;
       for (let gx = 24; gx < UTS.ARENA_W; gx += 26) {
         for (let gy = 24; gy < UTS.ARENA_H - 36; gy += 26) {
-          ctx.fillRect(gx - 1, gy - 1, 2, 2);
+          if (!hasRipples) {
+            ctx.fillRect(gx - 1, gy - 1, 2, 2);
+            continue;
+          }
+          let dxSum = 0;
+          let dySum = 0;
+          let energy = 0;
+          for (let r = 0; r < this.gridRipples.length; r++) {
+            const rip = this.gridRipples[r];
+            const ddx = gx - rip.x;
+            const ddy = gy - rip.y;
+            const dist = Math.hypot(ddx, ddy);
+            const band = Math.abs(dist - rip.r);
+            if (band < 38 && dist > 1) {
+              const w = (1 - band / 38) * rip.life;
+              const push = w * rip.amp;
+              dxSum += (ddx / dist) * push;
+              dySum += (ddy / dist) * push;
+              if (w > energy) energy = w;
+            }
+          }
+          if (energy > 0.08) {
+            ctx.save();
+            ctx.fillStyle = pal.accent;
+            ctx.globalAlpha = Math.min(0.65, 0.14 + energy * 0.55);
+            const sz = 2 + energy * 1.6;
+            ctx.fillRect(gx + dxSum - sz * 0.5, gy + dySum - sz * 0.5, sz, sz);
+            ctx.restore();
+          } else {
+            ctx.fillRect(gx - 1, gy - 1, 2, 2);
+          }
         }
       }
 
@@ -377,8 +427,8 @@
         this.drawAimLaser(ctx, state.aimPoints, pal, state.aimCancelling);
       }
 
-      // Canhão / Lançador na base (exibe bolinhas menores + grau exato + marca do último tiro!)
-      this.drawLauncher(ctx, state.aimAngle, pal, !state.shotFired, state.orbRadius, state.salvoCount, state.lastAimAngle);
+      // Canhão / Lançador na base (exibe bolinhas menores + grau exato + marca do último tiro + aura Perfurante!)
+      this.drawLauncher(ctx, state.aimAngle, pal, !state.shotFired, state.orbRadius, state.salvoCount, state.lastAimAngle, !!state.pierceArmed);
 
       // Ondas de choque
       for (const sw of this.shockwaves) {
@@ -489,6 +539,16 @@
             ctx.stroke();
             ctx.restore();
           }
+        } else if (e.type === 'magnet' && e.alive !== false) {
+          ctx.save();
+          ctx.strokeStyle = pal.magnet || pal.vortex;
+          ctx.globalAlpha = pal.photophobia ? 0.14 : 0.22;
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([3, 6]);
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.pullR || 138, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
         } else if (e.type === 'bomb' && e.alive !== false) {
           ctx.save();
           ctx.strokeStyle = pal.bomb;
@@ -739,6 +799,35 @@
           drawVectorBolt(ctx, e.x, e.y, e.r * 0.56);
           ctx.fill();
           ctx.restore();
+        } else if (e.type === 'magnet' && e.alive !== false) {
+          const col = pal.magnet || '#A78BFA';
+          const pulse = 1 + Math.sin(this.clock * 5) * 0.06;
+          ctx.save();
+          ctx.fillStyle = pal.arenaBg;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.r * pulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Ícone geométrico de ímã (U) + polos
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(e.x, e.y + 1, 5.2, 0, Math.PI);
+          ctx.moveTo(e.x - 5.2, e.y + 1);
+          ctx.lineTo(e.x - 5.2, e.y - 5.2);
+          ctx.moveTo(e.x + 5.2, e.y + 1);
+          ctx.lineTo(e.x + 5.2, e.y - 5.2);
+          ctx.stroke();
+
+          ctx.fillStyle = pal.accent;
+          ctx.fillRect(e.x - 6.6, e.y - 6.5, 2.8, 2.4);
+          ctx.fillStyle = pal.accent2;
+          ctx.fillRect(e.x + 3.8, e.y - 6.5, 2.8, 2.4);
+          ctx.restore();
         } else if (e.type === 'boss' && e.alive !== false) {
           const col = pal.boss || pal.accent2;
           const maxHp = e.maxHp || e.hp || 8;
@@ -746,15 +835,27 @@
           ctx.save();
 
           ctx.strokeStyle = col;
-          ctx.globalAlpha = 0.45;
-          ctx.lineWidth = 2.5;
-          const rot = this.clock * 1.1;
-          for (let k = 0; k < 3; k++) {
-            const a0 = rot + (k * Math.PI * 2) / 3;
-            ctx.beginPath();
-            ctx.arc(e.x, e.y, e.r + 7, a0, a0 + 1.15);
-            ctx.stroke();
+          ctx.globalAlpha = 0.25;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.r + 7, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Arco de Escudo Rotativo sólido (deflete orbes; mire pela brecha!)
+          const shA = typeof e.shieldAngle === 'number' ? e.shieldAngle : -Math.PI / 2;
+          const shHalf = e.shieldHalfArc || 1.02;
+          ctx.globalAlpha = 0.96;
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 4.6;
+          ctx.lineCap = 'round';
+          if (!pal.photophobia) {
+            ctx.shadowColor = pal.accent;
+            ctx.shadowBlur = 8;
           }
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.r + 7, shA - shHalf, shA + shHalf);
+          ctx.stroke();
+          ctx.shadowBlur = 0;
 
           ctx.globalAlpha = pal.photophobia ? 0.85 : 0.94;
           ctx.fillStyle = col;
@@ -805,6 +906,16 @@
               ctx.stroke();
             }
           }
+          ctx.restore();
+        } else if (e.type === 'magnet' && e.alive !== false) {
+          ctx.save();
+          ctx.strokeStyle = pal.magnet || pal.vortex;
+          ctx.globalAlpha = pal.photophobia ? 0.14 : 0.22;
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([3, 6]);
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.pullR || 138, 0, Math.PI * 2);
+          ctx.stroke();
           ctx.restore();
         } else if (e.type === 'bomb' && e.alive !== false) {
           ctx.save();
@@ -943,16 +1054,16 @@
       ctx.restore();
     }
 
-    drawLauncher(ctx, angle, pal, ready, orbRadius = 7.5, salvoCount = 1, lastAimAngle = null) {
+    drawLauncher(ctx, angle, pal, ready, orbRadius = 7.5, salvoCount = 1, lastAimAngle = null, pierceArmed = false) {
       const x = UTS.LAUNCHER_X;
       const y = UTS.LAUNCHER_Y;
       const isMini = orbRadius < 5.5;
       const kick = this.recoil * 5.5;
       const glowOn = !pal.photophobia;
       const pulse = 0.78 + 0.22 * Math.sin(this.clock * 5.2);
-      const colA = pal.accent;
-      const colMid = pal.portal3 || pal.vortex || pal.accent;
-      const colB = pal.accent2;
+      const colA = pierceArmed ? (pal.pierce || '#FFE066') : pal.accent;
+      const colMid = pierceArmed ? pal.accent2 : (pal.portal3 || pal.vortex || pal.accent);
+      const colB = pierceArmed ? (pal.pierce || '#FFE066') : pal.accent2;
       ctx.save();
 
       // Trilho base neon equilibrado (ciano -> roxo -> magenta)
@@ -1219,6 +1330,13 @@
           ctx.fill();
         }
 
+        if ((orb.pierceLeft || 0) > 0) {
+          ctx.strokeStyle = pal.pierce || '#FFE066';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(orb.x, orb.y, orb.r + 3.2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.restore();
       }
     }

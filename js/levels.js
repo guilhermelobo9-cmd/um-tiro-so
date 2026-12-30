@@ -39,6 +39,9 @@
   function lightning(x, y, dir = 'h', r = 15) {
     return { id: id('l'), type: 'lightning', x, y, r, dir };
   }
+  function magnet(x, y, pullR = 138, r = 15.5) {
+    return { id: id('g'), type: 'magnet', x, y, r, pullR };
+  }
   function prism(x, y, charges = 2, r = 17) {
     return { id: id('m'), type: 'prism', x, y, r, charges };
   }
@@ -445,13 +448,14 @@
         break;
 
       case 8:
-        title = 'Órbita Gêmea';
-        subtitle = 'Apenas 3 tabelas de parede! Curve nos vórtices sem tocar no ✕';
+        title = 'Órbita Magnética';
+        subtitle = 'Quebre o Cristal Ímã para puxar os alvos para a explosão!';
         entities = [
           hazard(180, 366, 14),
           vortex(118, 285, 1, 96, 800),
           vortex(242, 285, -1, 96, 800),
           portal(180, 285, 3, 1),
+          magnet(180, 178, 138, 15.5),
           bomb(96, 170, 94),
           bomb(180, 130, 96),
           bomb(264, 170, 94),
@@ -1144,6 +1148,7 @@
       addFree(portal(112, 356, 3, 1), 36);
       addFree(portal(248, 356, 3, 1), 36);
       addFree(bomb(180, 136, 98), 34);
+      if (rng() > 0.4) addFree(magnet(180, 196, 135, 15.5), 34);
       addFree(bomb(96, 168, 92), 34);
       addFree(bomb(264, 168, 92), 34);
 

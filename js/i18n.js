@@ -13,6 +13,8 @@
       btnDemolitionSub: 'Rajada de 5 micro-bolinhas • Mega destruição',
       btnProcedural: 'MAPAS PROCEDURAIS (INFINITO)',
       btnProceduralSub: 'Mapas inéditos por seed • 6 biomas + Chefes',
+      btnStreak: 'SEQUÊNCIA PERFEITA (1 VIDA)',
+      btnStreakSub: 'Sem erro! Quantas arenas seguidas você limpa?',
       btnDaily: 'DESAFIO DIÁRIO',
       btnDailySub: '5 arenas iguais para todo mundo hoje',
       btnSandbox: 'LABORATÓRIO ASMR',
@@ -61,6 +63,8 @@
       btnDemolitionSub: '5 micro-ball burst • Massive destruction',
       btnProcedural: 'PROCEDURAL MAPS (ENDLESS)',
       btnProceduralSub: 'Infinite seed maps • 6 biomes + Bosses',
+      btnStreak: 'PERFECT STREAK (1 LIFE)',
+      btnStreakSub: 'Zero mistakes! How many arenas in a row?',
       btnDaily: 'DAILY CHALLENGE',
       btnDailySub: '5 synced arenas for everyone today',
       btnSandbox: 'ASMR SANDBOX',
@@ -143,6 +147,7 @@
       setTxt('campaign-continue-label', 'btnCampaignSub');
       setTxt('lbl-play-demolition', 'btnDemolition');
       setTxt('lbl-play-procedural', 'btnProcedural');
+      setTxt('lbl-play-streak', 'btnStreak');
       setTxt('lbl-play-daily', 'btnDaily');
       setTxt('lbl-play-sandbox', 'btnSandbox');
       setTxt('lbl-play-sandbox-sub', 'btnSandboxSub');

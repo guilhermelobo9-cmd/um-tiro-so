@@ -17,6 +17,7 @@
       bestMegaScore: 0,
       bestProcMap: 1,
       bestProcScore: 0,
+      bestStreak: 0,
       bossesDefeated: 0,
       orbSkin: 'classic',
       themeId: 'neon',
@@ -55,6 +56,7 @@
     btnRec: document.getElementById('btn-rec'),
     recLabel: document.getElementById('rec-label'),
     btnHelp: document.getElementById('btn-help'),
+    btnPierce: document.getElementById('btn-pierce'),
     btnSeed: document.getElementById('btn-seed'),
     megaProgWrap: document.getElementById('mega-progress-wrap'),
     megaProgFill: document.getElementById('mega-progress-fill'),
@@ -86,10 +88,12 @@
     homeBestStats: document.getElementById('home-best-stats'),
     demolitionBestLabel: document.getElementById('demolition-best-label'),
     proceduralBestLabel: document.getElementById('procedural-best-label'),
+    streakBestLabel: document.getElementById('streak-best-label'),
     dailyEditionLabel: document.getElementById('daily-edition-label'),
     btnPlayCampaign: document.getElementById('btn-play-campaign'),
     btnPlayDemolition: document.getElementById('btn-play-demolition'),
     btnPlayProcedural: document.getElementById('btn-play-procedural'),
+    btnPlayStreak: document.getElementById('btn-play-streak'),
     btnPlayDaily: document.getElementById('btn-play-daily'),
     btnPlaySandbox: document.getElementById('btn-play-sandbox'),
     btnOpenStages: document.getElementById('btn-open-stages'),
@@ -145,6 +149,10 @@
     procRunSeed: 1,
     hintsLeft: 2,
     showHint: false,
+    pierceCharges: 1,
+    pierceArmed: false,
+    streakCount: 0,
+    streakClearCounter: 0,
 
     dailyPack: null,
     dailyIndex: 0,
@@ -241,6 +249,13 @@
         : 'Mapas inéditos por seed • 6 biomas + Chefes';
     }
 
+    if (el.streakBestLabel) {
+      const bs = save.bestStreak || 0;
+      el.streakBestLabel.textContent = bs > 0
+        ? `Recorde: ${bs} ${bs === 1 ? 'arena seguida' : 'arenas seguidas'} sem errar!`
+        : (UTS.i18n ? UTS.i18n.t('btnStreakSub') : 'Sem erro! Quantas arenas seguidas você limpa?');
+    }
+
     const dailyInfo = UTS.getDailyInfo();
     const doneToday = save.dailyCompletedKey === dailyInfo.key;
     el.dailyEditionLabel.textContent = doneToday
@@ -263,6 +278,10 @@
       el.modePill.textContent = `${UTS.i18n && UTS.i18n.lang === 'en' ? 'PROCEDURAL • MAP' : 'PROCEDURAL • MAPA'} ${session.stageNum}`;
       el.livesLbl.textContent = t('lblLives');
       el.lives.innerHTML = UTS.renderHearts(session.lives, UTS.MAX_LIVES);
+    } else if (session.mode === 'streak') {
+      el.modePill.textContent = `${UTS.i18n && UTS.i18n.lang === 'en' ? 'STREAK' : 'SEQUÊNCIA'} ×${session.streakCount}`;
+      el.livesLbl.textContent = t('lblLives');
+      el.lives.innerHTML = UTS.renderHearts(session.lives, 1);
     } else if (session.mode === 'demolition') {
       el.modePill.textContent = `${UTS.i18n && UTS.i18n.lang === 'en' ? 'DEMOLITION • WAVE' : 'DEMOLIÇÃO • ONDA'} ${session.stageNum}`;
       el.livesLbl.textContent = t('lblLives');
@@ -301,6 +320,17 @@
       el.btnFire.disabled = session.sim.shotFired;
       el.btnFire.classList.remove('skip-mode');
       el.btnFire.textContent = t('fireBtn');
+    }
+
+    // Botão Tiro Perfurante (disponível quando há cargas e tiro ainda não foi disparado)
+    if (el.btnPierce) {
+      const showP = session.mode !== 'sandbox' && !session.sim.shotFired && session.pierceCharges > 0;
+      el.btnPierce.classList.toggle('hidden', !showP);
+      if (showP) {
+        el.btnPierce.classList.toggle('armed', !!session.pierceArmed);
+        const pLbl = UTS.i18n && UTS.i18n.lang === 'en' ? 'Pierce' : 'Perfurante';
+        el.btnPierce.innerHTML = `${UTS.icon('pierce', 11)} ${session.pierceArmed ? 'ON' : `${pLbl} (${session.pierceCharges})`}`;
+      }
     }
 
     // Botão Seed no Modo Procedural
@@ -345,6 +375,7 @@
     session.sim = new UTS.ArenaSimulation(level, false);
     session.turbo = false;
     session.canSkipShot = false;
+    session.pierceArmed = false;
     session.hitStopTimer = 0;
     session.slowMoCuePlayed = false;
     session.roundResolved = false;
@@ -365,6 +396,9 @@
     session.maxComboSession = 0;
     session.hintsLeft = 2;
     session.showHint = false;
+    session.pierceCharges = 1;
+    session.pierceArmed = false;
+    session.streakClearCounter = 0;
     session.reviveUsedThisStage = false;
     el.sandboxToolbar.classList.add('hidden');
     el.modalHome.classList.add('hidden');
@@ -413,6 +447,9 @@
     session.maxComboSession = 0;
     session.hintsLeft = 2;
     session.showHint = false;
+    session.pierceCharges = 1;
+    session.pierceArmed = false;
+    session.streakClearCounter = 0;
     session.reviveUsedThisStage = false;
     session.preloadedMega = null;
     el.sandboxToolbar.classList.add('hidden');
@@ -429,10 +466,33 @@
     session.maxComboSession = 0;
     session.hintsLeft = 2;
     session.showHint = false;
+    session.pierceCharges = 1;
+    session.pierceArmed = false;
+    session.streakClearCounter = 0;
     session.reviveUsedThisStage = false;
     session.procRunSeed = customSeed !== null
       ? (customSeed >>> 0)
       : (((Date.now() ^ Math.floor(Math.random() * 0xFFFFFF)) >>> 0) || 1337);
+    el.sandboxToolbar.classList.add('hidden');
+    el.modalHome.classList.add('hidden');
+    el.modalResult.classList.add('hidden');
+    loadLevelIntoSession(UTS.Levels.getProceduralEndlessStage(1, session.procRunSeed));
+  }
+
+  function startStreak() {
+    session.mode = 'streak';
+    session.stageNum = 1;
+    session.streakCount = 0;
+    session.lives = 1;
+    session.score = 0;
+    session.maxComboSession = 0;
+    session.hintsLeft = 1;
+    session.showHint = false;
+    session.pierceCharges = 1;
+    session.pierceArmed = false;
+    session.streakClearCounter = 0;
+    session.reviveUsedThisStage = false;
+    session.procRunSeed = (((Date.now() ^ Math.floor(Math.random() * 0xFFFFFF)) >>> 0) || 7777);
     el.sandboxToolbar.classList.add('hidden');
     el.modalHome.classList.add('hidden');
     el.modalResult.classList.add('hidden');
@@ -566,8 +626,13 @@
     session.lastAimAngle = session.aimAngle;
     session.lastShotAngle = session.aimAngle;
     session.canSkipShot = false;
+    const usePierce = session.pierceArmed && session.pierceCharges > 0;
+    if (usePierce) {
+      session.pierceCharges -= 1;
+      session.pierceArmed = false;
+    }
     if (UTS.Portal) UTS.Portal.gameplayStart();
-    session.sim.fire(session.aimAngle);
+    session.sim.fire(session.aimAngle, UTS.LAUNCHER_X, UTS.LAUNCHER_Y, null, usePierce ? { pierceCount: 2 } : null);
     renderer.triggerRecoil(1.0);
     UTS.audio.playLaunch();
     updateHUD();
@@ -647,6 +712,16 @@
         if (!pal.photophobia) {
           session.hitStopTimer = 0.018;
         }
+      } else if (ev.kind === 'magnet_pull') {
+        const mCol = pal.magnet || '#A78BFA';
+        renderer.spawnShockwave(ev.x, ev.y, ev.pullR * 0.72, mCol, pal.photophobia);
+        renderer.spawnBurst(ev.x, ev.y, mCol, 14, 160, pal.photophobia);
+        renderer.spawnFloatText(ev.x, ev.y - 16, 'IMPLOSÃO!', mCol, true);
+        UTS.audio.playMagnetPull();
+      } else if (ev.kind === 'boss_shield') {
+        renderer.spawnBurst(ev.x, ev.y, pal.accent, 6, 120, pal.photophobia);
+        renderer.spawnFloatText(ev.x, ev.y - 12, 'ESCUDO!', pal.accent, false);
+        UTS.audio.playShieldClang();
       } else if (ev.kind === 'boss_hit') {
         const bCol = pal.boss || pal.accent2;
         renderer.spawnBurst(ev.x, ev.y, bCol, 7, 130, pal.photophobia);
@@ -766,12 +841,24 @@
     el.btnResHint.classList.add('hidden');
     if (el.btnResRetryPerfect) el.btnResRetryPerfect.classList.add('hidden');
 
-    if (session.mode === 'campaign' || session.mode === 'procedural') {
+    // Recarga de Tiro Perfurante: a cada 3 limpezas 100% ou Combo >= 25
+    if ((cleared && (++session.streakClearCounter % 3 === 0)) || sim.combo >= 25) {
+      if (session.pierceCharges < 3) {
+        session.pierceCharges++;
+        showToast('Tiro Perfurante carregado!');
+      }
+    }
+
+    if (session.mode === 'campaign' || session.mode === 'procedural' || session.mode === 'streak') {
       const isProc = session.mode === 'procedural';
+      const isStreak = session.mode === 'streak';
       if (cleared) {
         session.score += roundPoints;
         if (session.score > save.bestScore) save.bestScore = session.score;
-        if (isProc) {
+        if (isStreak) {
+          session.streakCount += 1;
+          save.bestStreak = Math.max(save.bestStreak || 0, session.streakCount);
+        } else if (isProc) {
           save.bestProcScore = Math.max(save.bestProcScore || 0, session.score);
           save.bestProcMap = Math.max(save.bestProcMap || 1, session.stageNum + 1);
         } else if (session.stageNum + 1 > save.bestStage) {
@@ -779,21 +866,27 @@
         }
         persistSave(save);
 
-        el.resKicker.textContent = isProc
-          ? `MAPA #${session.stageNum} (${session.level.seedCode || ''}) LIMPO!`
-          : `ARENA ${session.stageNum} CONCLUÍDA!`;
-        el.resTitle.textContent = '100%';
-        el.resDesc.textContent = `Limpeza total em 1 tiro! Combo máximo ×${sim.combo}.`;
-        el.btnResNext.textContent = isProc
-          ? `GERAR MAPA #${session.stageNum + 1} →`
-          : `IR PARA ARENA ${session.stageNum + 1} →`;
+        el.resKicker.textContent = isStreak
+          ? `SEQUÊNCIA PERFEITA ×${session.streakCount}!`
+          : isProc
+            ? `MAPA #${session.stageNum} (${session.level.seedCode || ''}) LIMPO!`
+            : `ARENA ${session.stageNum} CONCLUÍDA!`;
+        el.resTitle.textContent = isStreak ? `×${session.streakCount}` : '100%';
+        el.resDesc.textContent = isStreak
+          ? `${session.streakCount} ${session.streakCount === 1 ? 'arena seguida limpa' : 'arenas seguidas limpas'} sem errar!`
+          : `Limpeza total em 1 tiro! Combo máximo ×${sim.combo}.`;
+        el.btnResNext.textContent = isStreak
+          ? `ARENA #${session.stageNum + 1} (SEQUÊNCIA) →`
+          : isProc
+            ? `GERAR MAPA #${session.stageNum + 1} →`
+            : `IR PARA ARENA ${session.stageNum + 1} →`;
         el.btnResNext.onclick = async () => {
           if (UTS.Portal) await UTS.Portal.maybeCommercialBreak();
           session.stageNum += 1;
           session.showHint = false;
           session.reviveUsedThisStage = false;
           el.modalResult.classList.add('hidden');
-          const nextLv = isProc
+          const nextLv = (isProc || isStreak)
             ? UTS.Levels.getProceduralEndlessStage(session.stageNum, session.procRunSeed)
             : UTS.Levels.getCampaignStage(session.stageNum);
           loadLevelIntoSession(nextLv);
@@ -827,13 +920,16 @@
         } else {
           if (session.score > save.bestScore) save.bestScore = session.score;
           if (isProc) save.bestProcScore = Math.max(save.bestProcScore || 0, session.score);
+          if (isStreak) save.bestStreak = Math.max(save.bestStreak || 0, session.streakCount);
           persistSave(save);
 
-          el.resKicker.textContent = 'FIM DAS VIDAS';
-          el.resTitle.textContent = `${pct}%`;
-          el.resDesc.textContent = `Pontuação final: ${session.score} pts no ${isProc ? 'Mapa Procedural' : 'Arena'} ${session.stageNum}.${nearNote}`;
-          el.btnResNext.textContent = isProc ? 'NOVA SEED PROCEDURAL' : 'RECOMEÇAR CAMPANHA';
-          el.btnResNext.onclick = () => (isProc ? startProcedural() : startCampaign());
+          el.resKicker.textContent = isStreak ? 'FIM DA SEQUÊNCIA!' : 'FIM DAS VIDAS';
+          el.resTitle.textContent = isStreak ? `×${session.streakCount}` : `${pct}%`;
+          el.resDesc.textContent = isStreak
+            ? `Você limpou ${session.streakCount} ${session.streakCount === 1 ? 'arena seguida' : 'arenas seguidas'} sem errar (${session.score} pts)!`
+            : `Pontuação final: ${session.score} pts no ${isProc ? 'Mapa Procedural' : 'Arena'} ${session.stageNum}.${nearNote}`;
+          el.btnResNext.textContent = isStreak ? 'NOVA SEQUÊNCIA (1 VIDA)' : isProc ? 'NOVA SEED PROCEDURAL' : 'RECOMEÇAR CAMPANHA';
+          el.btnResNext.onclick = () => (isStreak ? startStreak() : isProc ? startProcedural() : startCampaign());
 
           if (!session.reviveUsedThisStage) {
             el.btnResRevive.classList.remove('hidden');
@@ -853,14 +949,16 @@
 
       const rank = UTS.getRank(Math.max(save.bestScore, session.score));
       session.lastStoryPayload = {
-        modeLabel: isProc
-          ? `PROCEDURAL • MAPA #${session.stageNum} (${session.level.seedCode || ''})`
-          : `CAMPANHA • ARENA ${session.stageNum}`,
-        headlineValue: `${pct}%`,
-        headlineSub: cleared ? 'LIMPEZA EM 1 TIRO!' : sim.remainingCrystals === 1 ? 'SOBROU SÓ 1 CRISTAL!' : 'REAÇÃO EM CADEIA',
+        modeLabel: isStreak
+          ? `SEQUÊNCIA PERFEITA • 1 VIDA`
+          : isProc
+            ? `PROCEDURAL • MAPA #${session.stageNum} (${session.level.seedCode || ''})`
+            : `CAMPANHA • ARENA ${session.stageNum}`,
+        headlineValue: isStreak ? `×${session.streakCount}` : `${pct}%`,
+        headlineSub: isStreak ? 'ARENAS SEGUIDAS SEM ERRAR!' : cleared ? 'LIMPEZA EM 1 TIRO!' : sim.remainingCrystals === 1 ? 'SOBROU SÓ 1 CRISTAL!' : 'REAÇÃO EM CADEIA',
         score: session.score,
         maxCombo: Math.max(session.maxComboSession, sim.combo),
-        stageLabel: isProc ? `Mapa #${session.stageNum}` : `Arena ${session.stageNum}`,
+        stageLabel: isStreak ? `Recorde ×${save.bestStreak || session.streakCount}` : isProc ? `Mapa #${session.stageNum}` : `Arena ${session.stageNum}`,
         rankTitle: rank.title
       };
     } else if (session.mode === 'demolition') {
@@ -1259,6 +1357,8 @@
       UTS.audio.playTeleport();
       updateHUD();
       return;
+    } else if (session.sandboxTool === 'magnet') {
+      ent = { id, type: 'magnet', x, y, r: 15.5, pullR: 138, alive: true };
     } else if (session.sandboxTool === 'boss') {
       ent = { id, type: 'boss', x, y, r: 24, hp: 8, maxHp: 8, alive: true };
     } else if (session.sandboxTool === 'portal') {
@@ -1408,8 +1508,18 @@
   el.btnPlayCampaign.onclick = () => startCampaign();
   el.btnPlayDemolition.onclick = () => startDemolition();
   if (el.btnPlayProcedural) el.btnPlayProcedural.onclick = () => startProcedural();
+  if (el.btnPlayStreak) el.btnPlayStreak.onclick = () => startStreak();
   el.btnPlayDaily.onclick = () => startDaily();
   el.btnPlaySandbox.onclick = () => startSandbox(false);
+
+  if (el.btnPierce) {
+    el.btnPierce.onclick = () => {
+      if (session.pierceCharges <= 0 || !session.sim || session.sim.shotFired) return;
+      session.pierceArmed = !session.pierceArmed;
+      updateHUD();
+      showToast(session.pierceArmed ? 'Tiro Perfurante ARMADO (atravessa 2 cristais)!' : 'Tiro Perfurante desativado');
+    };
+  }
 
   if (el.btnSandboxMega) {
     el.btnSandboxMega.onclick = () => {
@@ -1561,13 +1671,15 @@
     let slowMoInfo = null;
 
     if (session.sim && !session.sim.shotFired) {
-      // Escudos móveis deslizam suavemente também durante a mira para exigir timing!
+      // Escudos móveis e escudos rotativos dos Chefes giram suavemente também durante a mira!
       const tNow = performance.now() / 1000;
       for (const e of session.sim.entities) {
         if (e.type === 'bumper' && e.moveAmp) {
           const off = Math.sin(tNow * (e.moveSpeed || 1.5) + (e.movePhase || 0)) * e.moveAmp;
           e.x1 = e.baseX1 + off;
           e.x2 = e.baseX2 + off;
+        } else if (e.type === 'boss' && e.alive) {
+          e.shieldAngle = (e.shieldAngle || -Math.PI / 2) + (e.shieldSpeed || 1.25) * rawDt;
         }
       }
     }
@@ -1625,6 +1737,7 @@
       lastAimAngle: session.lastAimAngle,
       aimPoints,
       ghostAimPoints,
+      pierceArmed: session.pierceArmed,
       aimCancelling: session.aimCancelling,
       showHint: session.showHint,
       solutionAngle: fuzzyHintAngle,

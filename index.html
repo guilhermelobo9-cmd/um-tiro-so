@@ -65,6 +65,7 @@
     <div class="stage-subtitle-bar">
       <span class="diff-pill" id="hud-diff-pill">AQUECIMENTO</span>
       <span id="hud-subtitle" class="subtitle-text">Arraste na arena para mirar • Solte para disparar!</span>
+      <button id="btn-pierce" class="pierce-btn hidden" type="button" title="Ativar Tiro Perfurante (atravessa 2 cristais)">Perfurante (1)</button>
       <button id="btn-seed" class="seed-btn hidden" type="button" title="Copiar ou inserir Seed Procedural">#0000</button>
       <button id="btn-turbo" class="turbo-btn hidden" type="button">3.5×</button>
     </div>
@@ -92,6 +93,7 @@
       <button data-tool="lightning" class="tool-chip" type="button"><span data-ico="bolt"></span>Raio</button>
       <button data-tool="prism" class="tool-chip" type="button"><span data-ico="prism"></span>Prisma</button>
       <button data-tool="teleport" class="tool-chip" type="button"><span data-ico="teleport"></span>Teleporte</button>
+      <button data-tool="magnet" class="tool-chip" type="button"><span data-ico="magnet"></span>Ímã</button>
       <button data-tool="portal" class="tool-chip" type="button"><span data-ico="portal"></span>Portal ×3</button>
       <button data-tool="vortex" class="tool-chip" type="button"><span data-ico="vortex"></span>Vórtice</button>
       <button data-tool="boss" class="tool-chip" type="button"><span data-ico="crown"></span>Chefe</button>
@@ -143,6 +145,11 @@
           <button id="btn-play-procedural" class="secondary-cta proc-cta" type="button">
             <span class="btn-title-row"><span data-ico="procedural"></span><span id="lbl-play-procedural">MAPAS PROCEDURAIS (INFINITO)</span></span>
             <small id="procedural-best-label">Mapas inéditos por seed • 6 biomas + Chefes</small>
+          </button>
+
+          <button id="btn-play-streak" class="secondary-cta streak-cta" type="button">
+            <span class="btn-title-row"><span data-ico="flame"></span><span id="lbl-play-streak">SEQUÊNCIA PERFEITA (1 VIDA)</span></span>
+            <small id="streak-best-label">Sem erro! Quantas arenas seguidas você limpa?</small>
           </button>
 
           <button id="btn-play-daily" class="secondary-cta" type="button">
@@ -237,6 +244,7 @@
           <div class="legend-item"><span class="legend-badge" style="color:#5CF2FF" data-ico="bolt" data-ico-size="20"></span><div><strong>Cristal Relâmpago</strong><small>Dispara um raio elétrico cortando a fileira ou cruz inteira.</small></div></div>
           <div class="legend-item"><span class="legend-badge" style="color:#4DFFE3" data-ico="prism" data-ico-size="20"></span><div><strong>Prisma Divisor</strong><small>Refrata e divide cada esfera em 2 feixes abertos a ±35°.</small></div></div>
           <div class="legend-item"><span class="legend-badge" style="color:#38BDF8" data-ico="teleport" data-ico-size="20"></span><div><strong>Teleporte A↔B</strong><small>Transporta a esfera instantaneamente entre os portais A e B.</small></div></div>
+          <div class="legend-item"><span class="legend-badge" style="color:#A78BFA" data-ico="magnet" data-ico-size="20"></span><div><strong>Cristal Ímã (Implosão)</strong><small>Ao quebrar, puxa todos os cristais próximos para o centro.</small></div></div>
           <div class="legend-item"><span class="legend-badge" style="color:#7C5CFF" data-ico="vortex" data-ico-size="20"></span><div><strong>Vórtice Gravitacional</strong><small>Curva a trajetória dos orbes ao redor de escudos.</small></div></div>
           <div class="legend-item"><span class="legend-badge" style="color:#FF1744" data-ico="hazard" data-ico-size="20"></span><div><strong>Anulador Vermelho</strong><small>Perigo! Destrói instantaneamente qualquer orbe que tocar.</small></div></div>
           <div class="legend-item"><span class="legend-badge" style="color:#FF2E93" data-ico="crown" data-ico-size="20"></span><div><strong>Núcleo Chefe</strong><small>Alvo blindado com barra circular de vida — explode em Supernova!</small></div></div>

@@ -65,8 +65,13 @@
         if (e.type === 'crystal' || e.type === 'boss') {
           e.alive = true;
           e.maxHp = e.hp;
+          if (e.type === 'boss') {
+            e.shieldAngle = typeof e.shieldAngle === 'number' ? e.shieldAngle : -Math.PI / 2;
+            e.shieldSpeed = e.shieldSpeed || 1.25;
+            e.shieldHalfArc = e.shieldHalfArc || 1.02;
+          }
           this.totalCrystals++;
-        } else if (e.type === 'bomb' || e.type === 'boost' || e.type === 'lightning') {
+        } else if (e.type === 'bomb' || e.type === 'boost' || e.type === 'lightning' || e.type === 'magnet') {
           e.alive = true;
         } else if (e.type === 'portal' || e.type === 'prism') {
           e.maxCharges = e.charges;
@@ -78,14 +83,15 @@
       this.remainingCrystals = this.totalCrystals;
     }
 
-    fire(angleRad, startX = UTS.LAUNCHER_X, startY = UTS.LAUNCHER_Y, baseBounces = null) {
+    fire(angleRad, startX = UTS.LAUNCHER_X, startY = UTS.LAUNCHER_Y, baseBounces = null, opts = null) {
       if (this.shotFired) return;
       const a = clamp(angleRad, -Math.PI + 0.14, -0.14);
       this.shotFired = true;
       const b = baseBounces !== null ? baseBounces : this.baseBounces;
+      const pierceCount = (opts && opts.pierceCount) || 0;
       const vx = Math.cos(a) * ORB_SPEED;
       const vy = Math.sin(a) * ORB_SPEED;
-      this.spawnOrb(startX, startY, vx, vy, b);
+      this.spawnOrb(startX, startY, vx, vy, b, null, pierceCount);
       for (let k = 1; k < this.salvoCount; k++) {
         this.pendingLaunches.push({
           triggerAt: this.time + k * 0.055,
@@ -93,15 +99,16 @@
           y: startY,
           vx,
           vy,
-          b
+          b,
+          pierceCount
         });
       }
       if (!this.headless) {
-        this.events.push({ kind: 'launch', x: startX, y: startY, angle: a });
+        this.events.push({ kind: 'launch', x: startX, y: startY, angle: a, pierceCount });
       }
     }
 
-    spawnOrb(x, y, vx, vy, bouncesLeft, inheritedCooldowns = null) {
+    spawnOrb(x, y, vx, vy, bouncesLeft, inheritedCooldowns = null, pierceLeft = 0) {
       if (this.orbs.length >= this.maxOrbsLimit) return null;
       const orb = {
         id: this.nextOrbId++,
@@ -111,6 +118,7 @@
         vy,
         r: this.orbRadius,
         bouncesLeft,
+        pierceLeft,
         alive: true,
         age: 0,
         trail: this.headless ? null : [{ x, y }],
@@ -119,6 +127,27 @@
       this.orbs.push(orb);
       if (this.orbs.length > this.maxOrbsSeen) this.maxOrbsSeen = this.orbs.length;
       return orb;
+    }
+
+    triggerMagnet(node) {
+      if (!node.alive) return;
+      node.alive = false;
+      this.combo++;
+      const pullR = node.pullR || 138;
+      for (const e of this.entities) {
+        if (!e.alive || e.type !== 'crystal') continue;
+        const dx = node.x - e.x;
+        const dy = node.y - e.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 22 && dist <= pullR) {
+          const move = (dist - 22) * 0.56;
+          e.x = clamp(e.x + (dx / dist) * move, 24, W - 24);
+          e.y = clamp(e.y + (dy / dist) * move, 32, UTS.LAUNCHER_Y - 64);
+        }
+      }
+      if (!this.headless) {
+        this.events.push({ kind: 'magnet_pull', x: node.x, y: node.y, pullR });
+      }
     }
 
     triggerLightning(node, chainDepth = 0) {
@@ -268,12 +297,14 @@
       if (this.finished || !this.shotFired) return;
       this.time += dt;
 
-      // Atualiza escudos móveis (Patamar Perigo / Veterano / Lendário!)
+      // Atualiza escudos móveis e escudos rotativos dos Chefes
       for (const e of this.entities) {
         if (e.type === 'bumper' && e.moveAmp) {
           const off = Math.sin(this.time * (e.moveSpeed || 1.5) + (e.movePhase || 0)) * e.moveAmp;
           e.x1 = e.baseX1 + off;
           e.x2 = e.baseX2 + off;
+        } else if (e.type === 'boss' && e.alive) {
+          e.shieldAngle = (e.shieldAngle || 0) + (e.shieldSpeed || 1.25) * dt;
         }
       }
 
@@ -282,7 +313,7 @@
         const pl = this.pendingLaunches[i];
         if (this.time >= pl.triggerAt) {
           this.pendingLaunches.splice(i, 1);
-          this.spawnOrb(pl.x, pl.y, pl.vx, pl.vy, pl.b);
+          this.spawnOrb(pl.x, pl.y, pl.vx, pl.vy, pl.b, null, pl.pierceCount || 0);
           if (!this.headless) {
             this.events.push({ kind: 'mini_launch', x: pl.x, y: pl.y });
           }
@@ -426,16 +457,39 @@
             if (dist <= minDist) {
               const nx = dist > 1e-4 ? dx / dist : 0;
               const ny = dist > 1e-4 ? dy / dist : -1;
-              orb.x = e.x + nx * (minDist + 0.4);
-              orb.y = e.y + ny * (minDist + 0.4);
-              const dot = orb.vx * nx + orb.vy * ny;
-              if (dot < 0) {
-                orb.vx -= 2 * dot * nx;
-                orb.vy -= 2 * dot * ny;
+
+              // Chefe com Escudo Rotativo: se o orbe bater no arco protegido, ricocheteia sem causar dano!
+              let blockedByShield = false;
+              if (e.type === 'boss') {
+                const hitAng = Math.atan2(dy, dx);
+                const diffA = Math.abs(Math.atan2(Math.sin(hitAng - (e.shieldAngle || 0)), Math.cos(hitAng - (e.shieldAngle || 0))));
+                if (diffA <= (e.shieldHalfArc || 1.02)) {
+                  blockedByShield = true;
+                }
+              }
+
+              const isPiercing = e.type === 'crystal' && (orb.pierceLeft || 0) > 0 && !orb.cooldowns[e.id];
+              if (!isPiercing) {
+                orb.x = e.x + nx * (minDist + 0.4);
+                orb.y = e.y + ny * (minDist + 0.4);
+                const dot = orb.vx * nx + orb.vy * ny;
+                if (dot < 0) {
+                  orb.vx -= 2 * dot * nx;
+                  orb.vy -= 2 * dot * ny;
+                }
               }
 
               if (!orb.cooldowns[e.id]) {
-                orb.cooldowns[e.id] = 0.04;
+                orb.cooldowns[e.id] = isPiercing ? 0.09 : 0.04;
+                if (blockedByShield) {
+                  if (!this.headless) {
+                    this.events.push({ kind: 'boss_shield', x: e.x + nx * e.r, y: e.y + ny * e.r });
+                  }
+                  continue;
+                }
+                if (isPiercing) {
+                  orb.pierceLeft -= 1;
+                }
                 e.hp -= 1;
                 this.combo++;
                 if (e.hp <= 0) {
@@ -478,6 +532,13 @@
             const dy = orb.y - e.y;
             if (dx * dx + dy * dy <= (orb.r + e.r) ** 2) {
               this.triggerLightning(e, 0);
+            }
+          } else if (e.type === 'magnet') {
+            if (!e.alive) continue;
+            const dx = orb.x - e.x;
+            const dy = orb.y - e.y;
+            if (dx * dx + dy * dy <= (orb.r + e.r) ** 2) {
+              this.triggerMagnet(e);
             }
           } else if (e.type === 'bomb') {
             if (!e.alive) continue;
@@ -741,7 +802,7 @@
               bounced = true;
             }
           }
-        } else if (e.type === 'crystal' || e.type === 'boss' || e.type === 'bomb' || e.type === 'lightning' || e.type === 'portal' || e.type === 'prism' || e.type === 'teleport' || e.type === 'hazard') {
+        } else if (e.type === 'crystal' || e.type === 'boss' || e.type === 'bomb' || e.type === 'lightning' || e.type === 'magnet' || e.type === 'portal' || e.type === 'prism' || e.type === 'teleport' || e.type === 'hazard') {
           const dx = x - e.x;
           const dy = y - e.y;
           if (dx * dx + dy * dy <= (orbR + e.r) ** 2) {

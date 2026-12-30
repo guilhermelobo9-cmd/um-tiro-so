@@ -227,6 +227,30 @@ html, body {
   white-space: nowrap;
 }
 
+.pierce-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--panel);
+  color: #FFE066;
+  border: 1px solid #FFE066;
+  border-radius: 8px;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pierce-btn.armed {
+  background: #FFE066;
+  color: #0B0E1A;
+}
+
+.streak-cta {
+  border-color: #FFB800;
+}
+
 .mega-progress-wrap {
   display: flex;
   align-items: center;
